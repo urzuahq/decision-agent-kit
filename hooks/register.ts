@@ -167,69 +167,96 @@ type CompactOutput = {
 
 export type CompactionDeps = {
   disabled: () => Promise<boolean>;
-  asker: () => Promise<Asker | undefined>;
+  asker: () => Promise<{ ask: Asker; key: string } | undefined>;
+  previousSummary: () => Promise<readonly string[]>;
   sleep: (ms: number) => Promise<unknown>;
   record: (entry: LedgerEntry) => Promise<void>;
   log: (text: string) => void;
   background: (work: Promise<void>) => void;
 };
 
+/** A short fingerprint of a summary message, so the next compaction can leave it out. */
+export function fingerprint(text: string): string {
+  let a = 0x811c9dc5;
+  let b = 0x01000193;
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    a = Math.imul(a ^ c, 0x01000193) >>> 0;
+    b = Math.imul(b ^ c, 0x5bd1e995) >>> 0;
+  }
+  return `${text.length.toString(36)}-${a.toString(36)}-${b.toString(36)}`;
+}
+
+export function lastSummaryFingerprints(entries: readonly LedgerEntry[]): string[] {
+  for (let i = entries.length - 1; i >= 0; i--) {
+    const entry = entries[i];
+    if (entry?.feature === 'compaction' && Array.isArray(entry.summaryFingerprints)) {
+      return entry.summaryFingerprints.filter((f): f is string => typeof f === 'string');
+    }
+  }
+  return [];
+}
+
 /**
  * Shadow only: the compaction's result is returned as received, and the list
  * is worked out after it, off the compaction's path.
  */
-export function compactionHook(
+export async function onCompact<E extends CompactInput, R extends CompactOutput>(
   config: Pick<Config, 'compaction' | 'provider' | 'model'>,
   deps: CompactionDeps,
-): <E extends CompactInput, R extends CompactOutput>(
   e: E,
   next: (e: E) => Promise<R>,
-) => Promise<R> {
-  let previousSummary = new Set<string>();
-  return async (e, next) => {
-    const result = await next(e);
-    const out = result.messages;
-    if (
-      config.compaction === 'off' ||
-      e.trigger === 'precompute' ||
-      e.agentId !== undefined ||
-      !out
-    ) {
-      return result;
-    }
-    const inputHandles = new Set(e.messages.flatMap((m) => (m.handle ? [m.handle] : [])));
-    const summaryMessages = out.filter((m) => !(m.handle && inputHandles.has(m.handle)));
-    const since = e.messages.filter((m) => !(m.role === 'user' && previousSummary.has(m.text)));
-    previousSummary = new Set(summaryMessages.map((m) => m.text));
-    deps.background(
-      (async () => {
-        try {
-          if (await deps.disabled()) return;
-          const entry = await shadowCompaction({
-            trigger: e.trigger,
-            messages: since,
-            summaryMessages,
-            tokensBefore: result.tokensBefore,
-            tokensAfter: result.tokensAfter,
-            ask: await deps.asker(),
-            timeoutMs: COMPACTION_TIMEOUT_MS,
-            sleep: deps.sleep,
-          });
-          await deps.record({
-            ...entry,
-            provider: config.provider.id,
-            model: config.model,
-            summaryMessages: summaryMessages.length,
-          });
-        } catch (error) {
-          deps.log(
-            `compaction shadow skipped: ${error instanceof Error ? error.message : String(error)}`,
-          );
-        }
-      })(),
-    );
+): Promise<R> {
+  const result = await next(e);
+  const out = result.messages;
+  if (
+    config.compaction === 'off' ||
+    e.trigger === 'precompute' ||
+    e.agentId !== undefined ||
+    !out
+  ) {
     return result;
-  };
+  }
+  const inputHandles = new Set(e.messages.flatMap((m) => (m.handle ? [m.handle] : [])));
+  const summaryMessages = out.filter(
+    (m) => m.text.trim() !== '' && !(m.handle && inputHandles.has(m.handle)),
+  );
+  deps.background(
+    (async () => {
+      try {
+        if (await deps.disabled()) return;
+        const previous = new Set(await deps.previousSummary());
+        const since = e.messages.filter(
+          (m) => !(m.role === 'user' && m.text.trim() !== '' && previous.has(fingerprint(m.text))),
+        );
+        const asker = await deps.asker();
+        const entry = await shadowCompaction({
+          trigger: e.trigger,
+          messages: since,
+          summaryMessages,
+          tokensBefore: result.tokensBefore,
+          tokensAfter: result.tokensAfter,
+          ask: asker?.ask,
+          secrets: asker ? [asker.key] : [],
+          timeoutMs: COMPACTION_TIMEOUT_MS,
+          sleep: deps.sleep,
+        });
+        await deps.record({
+          ...entry,
+          provider: config.provider.id,
+          model: config.model,
+          summaryMessages: summaryMessages.length,
+          leftOut: e.messages.length - since.length,
+          summaryFingerprints: summaryMessages.map((m) => fingerprint(m.text)),
+        });
+      } catch (error) {
+        deps.log(
+          `compaction shadow skipped: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
+    })(),
+  );
+  return result;
 }
 
 export const register: Register = (on, options) => {
@@ -269,39 +296,44 @@ export const register: Register = (on, options) => {
     return { text: lines.join('\n') };
   });
 
-  let compactionBound: ReturnType<typeof compactionHook> | undefined;
-  on('session.compact', async ($, e, next) => {
-    compactionBound ??= compactionHook(config, {
-      disabled: async () => isDisabledFor(await $.session.cwd(), config.disabledPaths),
-      asker: async () => {
-        let key: string;
-        try {
-          key = await apiKey($, config);
-        } catch {
-          return undefined;
-        }
-        const fetch: Fetch = async (url, init) => {
-          const response = await $.http.fetch(url, init);
-          return { status: response.status, ok: response.ok, text: response.text };
-        };
-        return createAsker({
-          apiKey: key,
-          fetch,
-          sleep: (ms) => $.clock.sleep(ms),
-          url: config.provider.url,
-          model: config.model,
-          maxRetries: 0,
-        });
+  on('session.compact', async ($, e, next) =>
+    onCompact(
+      config,
+      {
+        disabled: async () => isDisabledFor(await $.session.cwd(), config.disabledPaths),
+        asker: async () => {
+          let key: string;
+          try {
+            key = await apiKey($, config);
+          } catch {
+            return undefined;
+          }
+          const fetch: Fetch = async (url, init) => {
+            const response = await $.http.fetch(url, init);
+            return { status: response.status, ok: response.ok, text: response.text };
+          };
+          const ask = createAsker({
+            apiKey: key,
+            fetch,
+            sleep: (ms) => $.clock.sleep(ms),
+            url: config.provider.url,
+            model: config.model,
+            maxRetries: 0,
+          });
+          return { ask, key };
+        },
+        previousSummary: async () => lastSummaryFingerprints(await entries($)),
+        sleep: (ms) => $.clock.sleep(ms),
+        record: (entry) => record($, entry),
+        log: (line) => $.ui.log(line),
+        background: (work) => {
+          work.catch(() => undefined);
+        },
       },
-      sleep: (ms) => $.clock.sleep(ms),
-      record: (entry) => record($, entry),
-      log: (line) => $.ui.log(line),
-      background: (work) => {
-        void work;
-      },
-    });
-    return compactionBound(e, next);
-  });
+      e,
+      next,
+    ),
+  );
 
   on('turn.complete', async ($, e, next) => {
     const settled = await next(e);
