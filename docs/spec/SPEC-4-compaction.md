@@ -2,7 +2,7 @@
 Stable-Id: 01M83AC3WDKXQWH9KS595EYQY5
 Status: Draft
 Date: 2026-11-23
-Version: '0.1'
+Version: '0.2'
 Author: beauwilliams
 Subject: Compaction
 ---
@@ -16,15 +16,15 @@ Compaction stays in shadow mode until replay shows the steering keeps more of wh
 
 ## What the sessions show
 
-Recorded Claude Code sessions on the development machine hold 8 real compactions, 7 of them manual, each from about 200,000-410,000 tokens down to 10,000-21,000 (`node eval/compaction-losses.ts`, `docs/evidence/TASK-8/native-compaction-losses.txt`). Counting names (paths, identifiers, hashes, flags) that existed before a compaction and that the agent used after it, each once, by what explains it at its first use:
+Recorded Claude Code sessions on the development machine hold 9 real compactions, 7 of them manual, each from about 200,000-410,000 tokens down to 10,000-21,000 (`node eval/compaction-losses.ts --exclude scratchpad`, `docs/evidence/TASK-8/native-compaction-losses.txt`). Counting names (paths, identifiers, hashes, flags) that existed before a compaction and that the agent used after it, each once, by what explains it at its first use:
 
 | | Names | Share |
 |---|---|---|
-| Used after a compaction, and present before it | 676 | |
-| In the harness's summary | 184 | 27% |
-| In a message the harness kept word for word | 18 | 3% |
-| Carried back by a later tool result or prompt first | 276 | 41% |
-| None of these | 198 | 29% |
+| Used after a compaction, and present before it | 776 | |
+| In the harness's summary | 227 | 29% |
+| In a message the harness kept word for word | 18 | 2% |
+| Carried back by a later tool result or prompt first | 324 | 42% |
+| None of these | 207 | 27% |
 
 The summary is a narrative; it keeps few of the exact strings work continues with, and most of the rest reach the agent again through later tool output. Some of those calls would have happened anyway, so this bounds the waste rather than measuring it. That gap is what this feature targets. Unlike trimming, it does not have to guess at arrival what will matter: at compaction, the whole conversation so far is known.
 
@@ -91,10 +91,11 @@ Replay over recorded sessions, for each real compaction and for simulated ones a
 - Names are a proxy for what work needs. Decisions, reasons and open threads are left to the harness's summary.
 - The evidence cannot tell a refetch the summary caused from one that would have happened anyway, nor a name the agent rebuilt from one it lost.
 - What the agent used after a real compaction was shaped by the summary it got, which favours the summary in the comparison.
-- Eight compactions, seven manual, from one person's sessions.
+- Nine compactions, seven manual, from one person's sessions.
 
 > **Revision log**
 >
 > | Date | Change | Class |
 > |---|---|---|
 > | 2026-11-23 | Initial record. | **structural** |
+> | 2026-11-28 | Session counts regenerated: a trailing `.` or `:` is no longer part of a name, and a ninth compaction was recorded. | **substantive** |
