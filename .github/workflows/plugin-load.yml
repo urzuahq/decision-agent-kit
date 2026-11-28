@@ -20,7 +20,7 @@ on:
     branches: [main]
 
 concurrency:
-  group: plugin-load-${{ github.ref }}-${{ github.event_name }}
+  group: plugin-load-${{ github.event_name == 'push' && github.sha || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' }}
 
 permissions:
