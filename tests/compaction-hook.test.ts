@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   lastSummaryFingerprints,
   onCompact,
+  serially,
   resolveConfig,
   type CompactionDeps,
 } from '../hooks/register.ts';
@@ -35,7 +36,7 @@ function deps(overrides: Partial<CompactionDeps> = {}, recorded: LedgerEntry[] =
     },
     log: () => undefined,
     background: (p) => {
-      work.push(p);
+      work.push(p());
     },
     ...overrides,
   };
@@ -236,5 +237,25 @@ describe('compactionHook', () => {
     const entry = ledger[1] as LedgerEntry & { listed: { name: string }[] };
     expect(entry.listed.map((l) => l.name)).toEqual(['src/now/ask.ts']);
     expect(JSON.stringify(ledger)).not.toContain('Earlier');
+  });
+});
+
+describe('serially', () => {
+  it('runs work for one key in order, after a failure too', async () => {
+    const order: string[] = [];
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((done) => (release = done));
+    const first = serially('k', async () => {
+      await gate;
+      order.push('first');
+      throw new Error('boom');
+    });
+    const second = serially('k', async () => {
+      order.push('second');
+    });
+    release();
+    await expect(first).rejects.toThrow('boom');
+    await second;
+    expect(order).toEqual(['first', 'second']);
   });
 });

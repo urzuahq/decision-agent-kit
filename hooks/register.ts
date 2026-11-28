@@ -138,9 +138,28 @@ async function readLedger($: EngineInterface): Promise<string> {
   return (await $.fs.exists(path)) ? await $.fs.read(path) : '';
 }
 
+const queues = new Map<string, Promise<unknown>>();
+
+/** Runs work for one key in order, so each read-then-write of a file sees the last one's result. */
+export function serially<T>(key: string, work: () => Promise<T>): Promise<T> {
+  const run = (queues.get(key) ?? Promise.resolve()).then(work, work);
+  const settled = run.then(
+    () => undefined,
+    () => undefined,
+  );
+  queues.set(key, settled);
+  void settled.then(() => {
+    if (queues.get(key) === settled) queues.delete(key);
+  });
+  return run;
+}
+
 async function record($: EngineInterface, entry: LedgerEntry): Promise<void> {
-  const existing = await readLedger($);
-  await $.fs.write(await ledgerPath($), `${existing}${formatEntry(entry)}`);
+  const path = await ledgerPath($);
+  await serially(path, async () => {
+    const existing = (await $.fs.exists(path)) ? await $.fs.read(path) : '';
+    await $.fs.write(path, `${existing}${formatEntry(entry)}`);
+  });
 }
 
 async function entries($: EngineInterface): Promise<LedgerEntry[]> {
@@ -172,7 +191,7 @@ export type CompactionDeps = {
   sleep: (ms: number) => Promise<unknown>;
   record: (entry: LedgerEntry) => Promise<void>;
   log: (text: string) => void;
-  background: (work: Promise<void>) => void;
+  background: (work: () => Promise<void>) => void;
 };
 
 /** A short fingerprint of a summary message, so the next compaction can leave it out. */
@@ -221,41 +240,39 @@ export async function onCompact<E extends CompactInput, R extends CompactOutput>
   const summaryMessages = out.filter(
     (m) => m.text.trim() !== '' && !(m.handle && inputHandles.has(m.handle)),
   );
-  deps.background(
-    (async () => {
-      try {
-        if (await deps.disabled()) return;
-        const previous = new Set(await deps.previousSummary());
-        const since = e.messages.filter(
-          (m) => !(m.role === 'user' && m.text.trim() !== '' && previous.has(fingerprint(m.text))),
-        );
-        const asker = await deps.asker();
-        const entry = await shadowCompaction({
-          trigger: e.trigger,
-          messages: since,
-          summaryMessages,
-          tokensBefore: result.tokensBefore,
-          tokensAfter: result.tokensAfter,
-          ask: asker?.ask,
-          secrets: asker ? [asker.key] : [],
-          timeoutMs: COMPACTION_TIMEOUT_MS,
-          sleep: deps.sleep,
-        });
-        await deps.record({
-          ...entry,
-          provider: config.provider.id,
-          model: config.model,
-          summaryMessages: summaryMessages.length,
-          leftOut: e.messages.length - since.length,
-          summaryFingerprints: summaryMessages.map((m) => fingerprint(m.text)),
-        });
-      } catch (error) {
-        deps.log(
-          `compaction shadow skipped: ${error instanceof Error ? error.message : String(error)}`,
-        );
-      }
-    })(),
-  );
+  deps.background(async () => {
+    try {
+      if (await deps.disabled()) return;
+      const previous = new Set(await deps.previousSummary());
+      const since = e.messages.filter(
+        (m) => !(m.role === 'user' && m.text.trim() !== '' && previous.has(fingerprint(m.text))),
+      );
+      const asker = await deps.asker();
+      const entry = await shadowCompaction({
+        trigger: e.trigger,
+        messages: since,
+        summaryMessages,
+        tokensBefore: result.tokensBefore,
+        tokensAfter: result.tokensAfter,
+        ask: asker?.ask,
+        secrets: asker ? [asker.key] : [],
+        timeoutMs: COMPACTION_TIMEOUT_MS,
+        sleep: deps.sleep,
+      });
+      await deps.record({
+        ...entry,
+        provider: config.provider.id,
+        model: config.model,
+        summaryMessages: summaryMessages.length,
+        leftOut: e.messages.length - since.length,
+        summaryFingerprints: summaryMessages.map((m) => fingerprint(m.text)),
+      });
+    } catch (error) {
+      deps.log(
+        `compaction shadow skipped: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+  });
   return result;
 }
 
@@ -327,7 +344,9 @@ export const register: Register = (on, options) => {
         record: (entry) => record($, entry),
         log: (line) => $.ui.log(line),
         background: (work) => {
-          work.catch(() => undefined);
+          void (async () => {
+            await serially(`compaction:${await $.session.id()}`, work);
+          })().catch(() => undefined);
         },
       },
       e,
