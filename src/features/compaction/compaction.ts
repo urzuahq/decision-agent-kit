@@ -67,6 +67,7 @@ function around(text: string, name: string, chars: number): string {
 }
 
 const PLACEHOLDER = /\[redacted:[^\]]*\]/g;
+const REMINDER = /<system-reminder>[\s\S]*?<\/system-reminder>/g;
 
 function editedPaths(input: Record<string, unknown>): string[] {
   const paths: string[] = [];
@@ -126,7 +127,7 @@ export function collectCandidates(
   messages.forEach((message, index) => {
     const answered = new Set((message.toolResults ?? []).map((result) => result.tool_use_id));
     if (message.role === 'user') {
-      scan(message.text, index, true);
+      scan(message.text.replace(REMINDER, ' '), index, true);
     }
     for (const use of message.toolUses) {
       const json = inputJson(use.input);

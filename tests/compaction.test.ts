@@ -115,6 +115,13 @@ describe('collectCandidates', () => {
     expect(found.find((c) => c.name === 'src/from/output.ts')?.protected).toBe(false);
   });
 
+  it('does not take names from harness reminders in the person message', () => {
+    const found = collectCandidates([
+      user('fix src/asked/about.ts <system-reminder>see docs/reminder/only.md</system-reminder>'),
+    ]);
+    expect(found.map((c) => c.name)).toEqual(['src/asked/about.ts']);
+  });
+
   it('limits context to 200 characters around the last appearance', () => {
     const padding = 'x '.repeat(300);
     const text = `${padding}target_name_here ${padding}`;
