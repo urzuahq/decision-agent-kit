@@ -1,6 +1,6 @@
-2026-11-28, `node eval/compaction-losses.ts`. Recorded Claude Code sessions on the development
-machine, main conversation only, leaving out sessions run in throwaway scratch directories to test
-the plugin. Counts only; no session text is stored here.
+2026-11-28, `node eval/compaction-losses.ts --exclude scratchpad`. Recorded Claude Code sessions on
+the development machine, main conversation only, leaving out sessions run in throwaway scratch
+directories to test the plugin. Counts only; no session text is stored here.
 
 Real compactions found: 9, in 5 sessions (7 manual, 2 automatic).
 
@@ -17,16 +17,16 @@ the compaction carried it first ("refetched"); none of these ("unexplained").
 | manual | 321523 -> 20659 | 24188 | 150 | 43 | 1 | 70 | 36 |
 | manual | 397256 -> 13115 | 24737 | 164 | 51 | 2 | 72 | 39 |
 | manual | 406384 -> 10320 | 15664 | 107 | 17 | 1 | 53 | 36 |
-| auto | 367785 -> 14107 | 17151 | 86 | 37 | 3 | 26 | 20 |
+| auto | 367785 -> 14107 | 17151 | 92 | 37 | 3 | 32 | 20 |
 | manual | 202822 -> 11055 | 15292 | 25 | 9 | 7 | 4 | 5 |
 | manual | 295838 -> 20736 | 15998 | 64 | 8 | 0 | 33 | 23 |
 | manual | 230221 -> 12183 | 14820 | 12 | 1 | 0 | 5 | 6 |
 | manual | 282123 -> 9961 | 12642 | 83 | 22 | 1 | 34 | 26 |
 | auto | 367273 -> 13926 | 16036 | 79 | 39 | 3 | 21 | 16 |
-| Total (9) | | | 770 | 227 (29%) | 18 (2%) | 318 (41%) | 207 (27%) |
+| Total (9) | | | 776 | 227 (29%) | 18 (2%) | 324 (42%) | 207 (27%) |
 
-Over the same sessions, the rule without the punctuation fix counts 803 names: 223 (28%) in the
-summary, 22 (3%) kept, 326 (41%) refetched, 232 (29%) unexplained. The 2026-11-23 count (8
+Over the same sessions, the rule without the punctuation fix counts 809 names: 223 (28%) in the
+summary, 22 (3%) kept, 332 (41%) refetched, 232 (29%) unexplained. The 2026-11-23 count (8
 compactions, 676 names) differs also because two sessions grew since: one of them compacted again.
 
 Limits:
@@ -36,4 +36,6 @@ Limits:
   had from somewhere this count does not see. It is not a count of errors.
 - What the agent used after a compaction was shaped by the summary it got, which favours the
   summary in this count.
+- One session was still being written to when this ran, so a re-run gives slightly higher counts
+  for its last compaction.
 - Nine compactions, seven of them manual, from one person's sessions.

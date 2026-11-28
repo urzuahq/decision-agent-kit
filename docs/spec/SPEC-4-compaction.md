@@ -16,14 +16,14 @@ Compaction stays in shadow mode until replay shows the steering keeps more of wh
 
 ## What the sessions show
 
-Recorded Claude Code sessions on the development machine hold 9 real compactions, 7 of them manual, each from about 200,000-410,000 tokens down to 10,000-21,000 (`node eval/compaction-losses.ts`, `docs/evidence/TASK-8/native-compaction-losses.txt`). Counting names (paths, identifiers, hashes, flags) that existed before a compaction and that the agent used after it, each once, by what explains it at its first use:
+Recorded Claude Code sessions on the development machine hold 9 real compactions, 7 of them manual, each from about 200,000-410,000 tokens down to 10,000-21,000 (`node eval/compaction-losses.ts --exclude scratchpad`, `docs/evidence/TASK-8/native-compaction-losses.txt`). Counting names (paths, identifiers, hashes, flags) that existed before a compaction and that the agent used after it, each once, by what explains it at its first use:
 
 | | Names | Share |
 |---|---|---|
-| Used after a compaction, and present before it | 770 | |
+| Used after a compaction, and present before it | 776 | |
 | In the harness's summary | 227 | 29% |
 | In a message the harness kept word for word | 18 | 2% |
-| Carried back by a later tool result or prompt first | 318 | 41% |
+| Carried back by a later tool result or prompt first | 324 | 42% |
 | None of these | 207 | 27% |
 
 The summary is a narrative; it keeps few of the exact strings work continues with, and most of the rest reach the agent again through later tool output. Some of those calls would have happened anyway, so this bounds the waste rather than measuring it. That gap is what this feature targets. Unlike trimming, it does not have to guess at arrival what will matter: at compaction, the whole conversation so far is known.

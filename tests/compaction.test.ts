@@ -76,7 +76,10 @@ describe('names', () => {
     expect(names('Edited src/a/long_path.ts. It worked successfully. See config_file_v2:')).toEqual(
       ['src/a/long_path.ts', 'config_file_v2'],
     );
-    expect(names('version 1.2.3.4.5.6.7.')).toEqual([]);
+    expect(names('abcdefghij1. short')).toEqual([]);
+    expect(names('read src/a/long_path.ts then src/a/long_path.ts.')).toEqual([
+      'src/a/long_path.ts',
+    ]);
   });
 
   it('keeps identifier-like strings of 12 or more characters', () => {

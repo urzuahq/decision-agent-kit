@@ -140,9 +140,12 @@ function main(): void {
   const at = process.argv.indexOf('--sessions');
   const root =
     at === -1 ? join(homedir(), '.claude', 'projects') : (process.argv[at + 1] as string);
+  const skip = process.argv.indexOf('--exclude');
+  const excluded = skip === -1 ? undefined : (process.argv[skip + 1] as string);
   const all: Loss[] = [];
   for (const project of readdirSync(root, { withFileTypes: true })) {
     if (!project.isDirectory()) continue;
+    if (excluded && project.name.includes(excluded)) continue;
     for (const entry of readdirSync(join(root, project.name), { withFileTypes: true })) {
       if (!entry.isFile() || !entry.name.endsWith('.jsonl')) continue;
       const source = readFileSync(join(root, project.name, entry.name), 'utf8');
