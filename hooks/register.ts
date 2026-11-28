@@ -1,12 +1,13 @@
 import type { EngineInterface, PluginOptions, Register } from 'claude-code';
 
-import { createAsker, type Fetch } from '../src/decision/client.ts';
+import { createAsker, type Asker, type Fetch } from '../src/decision/client.ts';
 import { resolveProvider, type Provider } from '../src/decision/providers.ts';
 import {
   checkStop,
   DEFAULT_STOP_CHECK_OPTIONS,
   type StopCheckOptions,
 } from '../src/features/stop-check/check.ts';
+import { shadowCompaction, type CompactMessage } from '../src/features/compaction/compaction.ts';
 import {
   checkedEntries,
   findingsNote,
@@ -22,6 +23,7 @@ import {
 
 type Config = {
   stopCheck: Mode;
+  compaction: 'off' | 'shadow';
   stopCheckOptions: StopCheckOptions;
   provider: Provider;
   apiKey: string | undefined;
@@ -50,6 +52,7 @@ export function resolveConfig(options: PluginOptions): Config {
   const provider = resolveProvider(text(options, 'provider'));
   return {
     stopCheck: mode(options, 'stopCheck'),
+    compaction: text(options, 'compaction') === 'off' ? 'off' : 'shadow',
     stopCheckOptions: {
       claimThreshold: number(options, 'claimThreshold', DEFAULT_STOP_CHECK_OPTIONS.claimThreshold),
       unfinishedThreshold: number(
@@ -148,6 +151,87 @@ function ledgerSettings(config: Config): { mode: Mode; provider: string; model: 
   return { mode: config.stopCheck, provider: config.provider.id, model: config.model };
 }
 
+export const COMPACTION_TIMEOUT_MS = 5000;
+
+type CompactInput = {
+  trigger: string;
+  agentId?: string;
+  messages: readonly (CompactMessage & { handle?: string })[];
+};
+type CompactOutput = {
+  skip?: string;
+  messages?: readonly (CompactMessage & { handle?: string })[];
+  tokensBefore?: number;
+  tokensAfter?: number;
+};
+
+export type CompactionDeps = {
+  disabled: () => Promise<boolean>;
+  asker: () => Promise<Asker | undefined>;
+  sleep: (ms: number) => Promise<unknown>;
+  record: (entry: LedgerEntry) => Promise<void>;
+  log: (text: string) => void;
+  background: (work: Promise<void>) => void;
+};
+
+/**
+ * Shadow only: the compaction's result is returned as received, and the list
+ * is worked out after it, off the compaction's path.
+ */
+export function compactionHook(
+  config: Pick<Config, 'compaction' | 'provider' | 'model'>,
+  deps: CompactionDeps,
+): <E extends CompactInput, R extends CompactOutput>(
+  e: E,
+  next: (e: E) => Promise<R>,
+) => Promise<R> {
+  let previousSummary = new Set<string>();
+  return async (e, next) => {
+    const result = await next(e);
+    const out = result.messages;
+    if (
+      config.compaction === 'off' ||
+      e.trigger === 'precompute' ||
+      e.agentId !== undefined ||
+      !out
+    ) {
+      return result;
+    }
+    const inputHandles = new Set(e.messages.flatMap((m) => (m.handle ? [m.handle] : [])));
+    const summaryMessages = out.filter((m) => !(m.handle && inputHandles.has(m.handle)));
+    const since = e.messages.filter((m) => !(m.role === 'user' && previousSummary.has(m.text)));
+    previousSummary = new Set(summaryMessages.map((m) => m.text));
+    deps.background(
+      (async () => {
+        try {
+          if (await deps.disabled()) return;
+          const entry = await shadowCompaction({
+            trigger: e.trigger,
+            messages: since,
+            summaryMessages,
+            tokensBefore: result.tokensBefore,
+            tokensAfter: result.tokensAfter,
+            ask: await deps.asker(),
+            timeoutMs: COMPACTION_TIMEOUT_MS,
+            sleep: deps.sleep,
+          });
+          await deps.record({
+            ...entry,
+            provider: config.provider.id,
+            model: config.model,
+            summaryMessages: summaryMessages.length,
+          });
+        } catch (error) {
+          deps.log(
+            `compaction shadow skipped: ${error instanceof Error ? error.message : String(error)}`,
+          );
+        }
+      })(),
+    );
+    return result;
+  };
+}
+
 export const register: Register = (on, options) => {
   const config = resolveConfig(options);
 
@@ -183,6 +267,40 @@ export const register: Register = (on, options) => {
       lines.push('Checks are disabled for this directory.');
     }
     return { text: lines.join('\n') };
+  });
+
+  let compactionBound: ReturnType<typeof compactionHook> | undefined;
+  on('session.compact', async ($, e, next) => {
+    compactionBound ??= compactionHook(config, {
+      disabled: async () => isDisabledFor(await $.session.cwd(), config.disabledPaths),
+      asker: async () => {
+        let key: string;
+        try {
+          key = await apiKey($, config);
+        } catch {
+          return undefined;
+        }
+        const fetch: Fetch = async (url, init) => {
+          const response = await $.http.fetch(url, init);
+          return { status: response.status, ok: response.ok, text: response.text };
+        };
+        return createAsker({
+          apiKey: key,
+          fetch,
+          sleep: (ms) => $.clock.sleep(ms),
+          url: config.provider.url,
+          model: config.model,
+          maxRetries: 0,
+        });
+      },
+      sleep: (ms) => $.clock.sleep(ms),
+      record: (entry) => record($, entry),
+      log: (line) => $.ui.log(line),
+      background: (work) => {
+        void work;
+      },
+    });
+    return compactionBound(e, next);
   });
 
   on('turn.complete', async ($, e, next) => {

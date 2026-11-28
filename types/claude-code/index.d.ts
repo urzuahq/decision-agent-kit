@@ -49,11 +49,27 @@ type CommandRun = { command: string; args: string };
 type CommandResult = { text?: string } | undefined;
 type TurnComplete = { turnId: string; agentId?: string; reason: string; answer: string };
 type TurnResult = { text?: string } | undefined;
+export type SessionCompactMessage = Message & { handle?: string };
+export type SessionCompact = {
+  trigger: 'manual' | 'auto' | 'plugin' | 'precompute';
+  agentId?: string;
+  instructions?: string;
+  messages: readonly SessionCompactMessage[];
+};
+export type SessionCompactResult =
+  | {
+      messages: SessionCompactMessage[];
+      tokensBefore?: number;
+      tokensAfter?: number;
+      skip?: undefined;
+    }
+  | { skip: string; messages?: undefined };
 
 export type On = {
   (event: 'session.start', hook: Hook<SessionStart, unknown>): void;
   (event: 'command.run', filter: { command: string }, hook: Hook<CommandRun, CommandResult>): void;
   (event: 'turn.complete', hook: Hook<TurnComplete, TurnResult>): void;
+  (event: 'session.compact', hook: Hook<SessionCompact, SessionCompactResult>): void;
 };
 
 export type Register = (on: On, options: PluginOptions) => unknown;

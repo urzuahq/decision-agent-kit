@@ -19,12 +19,12 @@ each harness gets a thin adapter, and each model is a base address, a model name
 | TypeSafe Jev   | Configured from its documentation, not yet called |
 | Levanto Sage   | Configured from its documentation, not yet called |
 
-| Check                                | Status                           |
-| ------------------------------------ | -------------------------------- |
-| Stop check: is the turn really done? | Works, in shadow mode by default |
-| Trimming tool output as it arrives   | Measured and parked (SPEC-2)     |
-| Compaction that keeps items verbatim | Planned, shadow only (EPIC-3)    |
-| Risk gate on shell commands          | Measured and parked (SPEC-3)     |
+| Check                                | Status                            |
+| ------------------------------------ | --------------------------------- |
+| Stop check: is the turn really done? | Works, in shadow mode by default  |
+| Trimming tool output as it arrives   | Measured and parked (SPEC-2)      |
+| Compaction that keeps items verbatim | Shadow only, Claude Code (SPEC-4) |
+| Risk gate on shell commands          | Measured and parked (SPEC-3)      |
 
 The plan is in [`docs/epic/`](docs/epic/), and what each check has been measured to do is in its
 spec.
@@ -160,6 +160,12 @@ Claude Code any check run behind a pipe, `;`, `||` or a new line, where the exit
 the check's. Credential-shaped text is replaced before sending; a secret with no
 recognisable shape is not caught. List a directory in `disabledPaths` and sessions started under it
 send nothing. The ledger records which provider and model each decision used.
+
+At each compaction in Claude Code, the compaction check sends up to 60 names (paths, identifiers,
+hashes, flags) with up to 200 characters of context each, the person's current request and the
+agent's last message, up to 1,500 characters each, all redacted the same way. Without a key it
+sends nothing and records a list chosen by rule. The compaction itself is unchanged; the ledger
+records the names, never the text around them.
 
 ## Development
 
