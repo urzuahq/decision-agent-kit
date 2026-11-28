@@ -72,6 +72,13 @@ const base = [
 ];
 
 describe('names', () => {
+  it('drops a sentence-ending full stop or colon', () => {
+    expect(names('Edited src/a/long_path.ts. It worked successfully. See config_file_v2:')).toEqual(
+      ['src/a/long_path.ts', 'config_file_v2'],
+    );
+    expect(names('version 1.2.3.4.5.6.7.')).toEqual([]);
+  });
+
   it('keeps identifier-like strings of 12 or more characters', () => {
     expect(names('see src/a/long_path.ts and short and 0123456789abcdef plain')).toEqual([
       'src/a/long_path.ts',
