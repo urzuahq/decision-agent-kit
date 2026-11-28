@@ -131,7 +131,7 @@ describe('collectCandidates', () => {
     expect(context).toContain('target_name_here');
   });
 
-  it('takes the input to start after the previous compaction summary', () => {
+  it('lists names from earlier person messages without protecting them', () => {
     const messages = [
       user('Summary: worked on src/old/before_summary.ts'),
       user('current work on src/now/current.ts'),
