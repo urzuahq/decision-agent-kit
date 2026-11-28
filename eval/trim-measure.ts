@@ -1,15 +1,7 @@
+import { names } from '../src/core/names.ts';
 import type { Block } from '../src/features/trim/trim.ts';
 
-const TOKEN = /[A-Za-z0-9_./:-]{12,}/g;
-
-/** Long identifier-like strings: paths, names, hashes, flags. Needs a letter and a digit or one of `_./-`. */
-export function distinctiveTokens(text: string): string[] {
-  const found = new Set<string>();
-  for (const token of text.match(TOKEN) ?? []) {
-    if (/[A-Za-z]/.test(token) && /[0-9_./-]/.test(token)) found.add(token);
-  }
-  return [...found];
-}
+export { names as distinctiveTokens };
 
 export type Harm = { tokens: number; used: number; usedLater: boolean };
 
@@ -28,7 +20,7 @@ export function harm(
   const kept: string[] = [command, request];
   lines.forEach((line, i) => (cutLines.has(i) ? cut : kept).push(line));
   const keptText = kept.join('\n');
-  const lost = distinctiveTokens(cut.join('\n')).filter((token) => !keptText.includes(token));
+  const lost = names(cut.join('\n')).filter((token) => !keptText.includes(token));
   const used = lost.filter((token) => later.includes(token)).length;
   return { tokens: lost.length, used, usedLater: used > 0 };
 }

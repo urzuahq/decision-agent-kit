@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 
-import { distinctiveTokens } from './trim-measure.ts';
+import { names } from '../src/core/names.ts';
 
 type Block = { type?: string; text?: string; input?: unknown; content?: unknown };
 type Row = {
@@ -53,7 +53,7 @@ function text(row: Row, parts: { said: boolean; calls: boolean; results: boolean
 const ALL = { said: true, calls: true, results: true };
 
 /**
- * For each compaction: names (see `distinctiveTokens`) that existed before it and that the agent
+ * For each compaction: names (see `names`) that existed before it and that the agent
  * used after it, each counted once, by the first explanation that holds at its first use after the
  * compaction: in the summary, in a message the harness kept word for word, carried by a tool result
  * or prompt after the compaction, or none of these.
@@ -68,13 +68,13 @@ export function losses(rows: readonly Row[]): Loss[] {
     const meta = rows[at]?.compactMetadata ?? {};
     const before = new Set<string>();
     for (const row of rows.slice(start, at)) {
-      for (const name of distinctiveTokens(text(row, ALL))) before.add(name);
+      for (const name of names(text(row, ALL))) before.add(name);
     }
     const preservedIds = new Set(meta.preservedMessages?.allUuids ?? []);
     const preserved = new Set<string>();
     for (const row of rows.slice(start, end)) {
       if (row.uuid && preservedIds.has(row.uuid)) {
-        for (const name of distinctiveTokens(text(row, ALL))) preserved.add(name);
+        for (const name of names(text(row, ALL))) preserved.add(name);
       }
     }
     const summaryText = rows
@@ -82,7 +82,7 @@ export function losses(rows: readonly Row[]): Loss[] {
       .filter((row) => row.isCompactSummary)
       .map((row) => text(row, ALL))
       .join('\n');
-    const summary = new Set(distinctiveTokens(summaryText));
+    const summary = new Set(names(summaryText));
     const seenAfter = new Set<string>();
     const decided = new Map<
       string,
@@ -91,9 +91,7 @@ export function losses(rows: readonly Row[]): Loss[] {
     for (const row of rows.slice(at + 1, end)) {
       if (row.isCompactSummary || (row.uuid && preservedIds.has(row.uuid))) continue;
       if (row.message?.role === 'assistant') {
-        for (const name of distinctiveTokens(
-          text(row, { said: true, calls: true, results: false }),
-        )) {
+        for (const name of names(text(row, { said: true, calls: true, results: false }))) {
           if (!before.has(name) || decided.has(name)) continue;
           decided.set(
             name,
@@ -107,7 +105,7 @@ export function losses(rows: readonly Row[]): Loss[] {
           );
         }
       } else {
-        for (const name of distinctiveTokens(text(row, ALL))) seenAfter.add(name);
+        for (const name of names(text(row, ALL))) seenAfter.add(name);
       }
     }
     const count = (kind: string): number => [...decided.values()].filter((v) => v === kind).length;
