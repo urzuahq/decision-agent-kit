@@ -69,6 +69,12 @@ function around(text: string, name: string, chars: number): string {
 const PLACEHOLDER = /\[redacted:[^\]]*\]/g;
 const REMINDER = /<system-reminder>[\s\S]*?<\/system-reminder>/g;
 
+function withSecrets(redact: (text: string) => string, secrets: readonly string[]) {
+  const known = secrets.filter((secret) => secret.length >= 8);
+  return (text: string): string =>
+    known.reduce((out, secret) => out.split(secret).join('[redacted:key]'), redact(text));
+}
+
 function editedPaths(input: Record<string, unknown>): string[] {
   const paths: string[] = [];
   for (const key of EDIT_PATH_KEYS) {
@@ -93,8 +99,9 @@ function newestFirst(a: Candidate, b: Candidate): number {
 export function collectCandidates(
   messages: readonly CompactMessage[],
   chars: number = DEFAULT_COMPACTION_OPTIONS.contextChars,
+  secrets: readonly string[] = [],
 ): Candidate[] {
-  const redact = createRedactor();
+  const redact = withSecrets(createRedactor(), secrets);
   const found = new Map<string, Candidate>();
   let seq = 0;
 
@@ -258,8 +265,9 @@ export async function buildCompactionList(
   timeoutMs: number,
   sleep: (ms: number) => Promise<unknown>,
   options: CompactionOptions = DEFAULT_COMPACTION_OPTIONS,
+  secrets: readonly string[] = [],
 ): Promise<CompactionList & { candidates: Candidate[] }> {
-  const candidates = collectCandidates(messages, options.contextChars);
+  const candidates = collectCandidates(messages, options.contextChars, secrets);
   const protectedNames = candidates.filter((candidate) => candidate.protected);
   const rest = candidates.filter((candidate) => !candidate.protected);
   const result = {
@@ -273,7 +281,7 @@ export async function buildCompactionList(
 
   let picks: Listed[] = rest.map((candidate) => ({ name: candidate.name }));
   if (ask && rest.length > 0) {
-    const redact = createRedactor();
+    const redact = withSecrets(createRedactor(), secrets);
     const { state, asked, chars } = buildState(messages, candidates, redact, options);
     result.asked = asked.length;
     result.requestChars = chars;
@@ -321,6 +329,8 @@ export type ShadowInput = {
   timeoutMs: number;
   sleep: (ms: number) => Promise<unknown>;
   options?: CompactionOptions;
+  /** Strings, such as the provider key, that no name may contain or be part of. */
+  secrets?: readonly string[];
   now?: () => number;
 };
 
@@ -351,6 +361,7 @@ export async function shadowCompaction(input: ShadowInput): Promise<LedgerEntry>
     input.timeoutMs,
     input.sleep,
     input.options,
+    input.secrets,
   );
   const summary = input.summaryMessages.map((message) => message.text).join('\n');
   const inSummary = built.listed.filter((entry) => appears(summary, entry.name)).length;

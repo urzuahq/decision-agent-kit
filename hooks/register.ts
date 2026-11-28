@@ -1,12 +1,13 @@
 import type { EngineInterface, PluginOptions, Register } from 'claude-code';
 
-import { createAsker, type Fetch } from '../src/decision/client.ts';
+import { createAsker, type Asker, type Fetch } from '../src/decision/client.ts';
 import { resolveProvider, type Provider } from '../src/decision/providers.ts';
 import {
   checkStop,
   DEFAULT_STOP_CHECK_OPTIONS,
   type StopCheckOptions,
 } from '../src/features/stop-check/check.ts';
+import { shadowCompaction, type CompactMessage } from '../src/features/compaction/compaction.ts';
 import {
   checkedEntries,
   findingsNote,
@@ -22,6 +23,7 @@ import {
 
 type Config = {
   stopCheck: Mode;
+  compaction: 'off' | 'shadow';
   stopCheckOptions: StopCheckOptions;
   provider: Provider;
   apiKey: string | undefined;
@@ -50,6 +52,7 @@ export function resolveConfig(options: PluginOptions): Config {
   const provider = resolveProvider(text(options, 'provider'));
   return {
     stopCheck: mode(options, 'stopCheck'),
+    compaction: text(options, 'compaction') === 'off' ? 'off' : 'shadow',
     stopCheckOptions: {
       claimThreshold: number(options, 'claimThreshold', DEFAULT_STOP_CHECK_OPTIONS.claimThreshold),
       unfinishedThreshold: number(
@@ -135,9 +138,28 @@ async function readLedger($: EngineInterface): Promise<string> {
   return (await $.fs.exists(path)) ? await $.fs.read(path) : '';
 }
 
+const queues = new Map<string, Promise<unknown>>();
+
+/** Runs work for one key in order, so each read-then-write of a file sees the last one's result. */
+export function serially<T>(key: string, work: () => Promise<T>): Promise<T> {
+  const run = (queues.get(key) ?? Promise.resolve()).then(work, work);
+  const settled = run.then(
+    () => undefined,
+    () => undefined,
+  );
+  queues.set(key, settled);
+  void settled.then(() => {
+    if (queues.get(key) === settled) queues.delete(key);
+  });
+  return run;
+}
+
 async function record($: EngineInterface, entry: LedgerEntry): Promise<void> {
-  const existing = await readLedger($);
-  await $.fs.write(await ledgerPath($), `${existing}${formatEntry(entry)}`);
+  const path = await ledgerPath($);
+  await serially(path, async () => {
+    const existing = (await $.fs.exists(path)) ? await $.fs.read(path) : '';
+    await $.fs.write(path, `${existing}${formatEntry(entry)}`);
+  });
 }
 
 async function entries($: EngineInterface): Promise<LedgerEntry[]> {
@@ -146,6 +168,112 @@ async function entries($: EngineInterface): Promise<LedgerEntry[]> {
 
 function ledgerSettings(config: Config): { mode: Mode; provider: string; model: string } {
   return { mode: config.stopCheck, provider: config.provider.id, model: config.model };
+}
+
+export const COMPACTION_TIMEOUT_MS = 5000;
+
+type CompactInput = {
+  trigger: string;
+  agentId?: string;
+  messages: readonly (CompactMessage & { handle?: string })[];
+};
+type CompactOutput = {
+  skip?: string;
+  messages?: readonly (CompactMessage & { handle?: string })[];
+  tokensBefore?: number;
+  tokensAfter?: number;
+};
+
+export type CompactionDeps = {
+  disabled: () => Promise<boolean>;
+  asker: () => Promise<{ ask: Asker; key: string } | undefined>;
+  previousSummary: () => Promise<readonly string[]>;
+  sleep: (ms: number) => Promise<unknown>;
+  record: (entry: LedgerEntry) => Promise<void>;
+  log: (text: string) => void;
+  background: (work: () => Promise<void>) => void;
+};
+
+/** A short fingerprint of a summary message, so the next compaction can leave it out. */
+export function fingerprint(text: string): string {
+  let a = 0x811c9dc5;
+  let b = 0x01000193;
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    a = Math.imul(a ^ c, 0x01000193) >>> 0;
+    b = Math.imul(b ^ c, 0x5bd1e995) >>> 0;
+  }
+  return `${text.length.toString(36)}-${a.toString(36)}-${b.toString(36)}`;
+}
+
+export function lastSummaryFingerprints(entries: readonly LedgerEntry[]): string[] {
+  for (let i = entries.length - 1; i >= 0; i--) {
+    const entry = entries[i];
+    if (entry?.feature === 'compaction' && Array.isArray(entry.summaryFingerprints)) {
+      return entry.summaryFingerprints.filter((f): f is string => typeof f === 'string');
+    }
+  }
+  return [];
+}
+
+/**
+ * Shadow only: the compaction's result is returned as received, and the list
+ * is worked out after it, off the compaction's path.
+ */
+export async function onCompact<E extends CompactInput, R extends CompactOutput>(
+  config: Pick<Config, 'compaction' | 'provider' | 'model'>,
+  deps: CompactionDeps,
+  e: E,
+  next: (e: E) => Promise<R>,
+): Promise<R> {
+  const result = await next(e);
+  const out = result.messages;
+  if (
+    config.compaction === 'off' ||
+    e.trigger === 'precompute' ||
+    e.agentId !== undefined ||
+    !out
+  ) {
+    return result;
+  }
+  const inputHandles = new Set(e.messages.flatMap((m) => (m.handle ? [m.handle] : [])));
+  const summaryMessages = out.filter(
+    (m) => m.text.trim() !== '' && !(m.handle && inputHandles.has(m.handle)),
+  );
+  deps.background(async () => {
+    try {
+      if (await deps.disabled()) return;
+      const previous = new Set(await deps.previousSummary());
+      const since = e.messages.filter(
+        (m) => !(m.role === 'user' && m.text.trim() !== '' && previous.has(fingerprint(m.text))),
+      );
+      const asker = await deps.asker();
+      const entry = await shadowCompaction({
+        trigger: e.trigger,
+        messages: since,
+        summaryMessages,
+        tokensBefore: result.tokensBefore,
+        tokensAfter: result.tokensAfter,
+        ask: asker?.ask,
+        secrets: asker ? [asker.key] : [],
+        timeoutMs: COMPACTION_TIMEOUT_MS,
+        sleep: deps.sleep,
+      });
+      await deps.record({
+        ...entry,
+        provider: config.provider.id,
+        model: config.model,
+        summaryMessages: summaryMessages.length,
+        leftOut: e.messages.length - since.length,
+        summaryFingerprints: summaryMessages.map((m) => fingerprint(m.text)),
+      });
+    } catch (error) {
+      deps.log(
+        `compaction shadow skipped: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+  });
+  return result;
 }
 
 export const register: Register = (on, options) => {
@@ -184,6 +312,47 @@ export const register: Register = (on, options) => {
     }
     return { text: lines.join('\n') };
   });
+
+  on('session.compact', async ($, e, next) =>
+    onCompact(
+      config,
+      {
+        disabled: async () => isDisabledFor(await $.session.cwd(), config.disabledPaths),
+        asker: async () => {
+          let key: string;
+          try {
+            key = await apiKey($, config);
+          } catch {
+            return undefined;
+          }
+          const fetch: Fetch = async (url, init) => {
+            const response = await $.http.fetch(url, init);
+            return { status: response.status, ok: response.ok, text: response.text };
+          };
+          const ask = createAsker({
+            apiKey: key,
+            fetch,
+            sleep: (ms) => $.clock.sleep(ms),
+            url: config.provider.url,
+            model: config.model,
+            maxRetries: 0,
+          });
+          return { ask, key };
+        },
+        previousSummary: async () => lastSummaryFingerprints(await entries($)),
+        sleep: (ms) => $.clock.sleep(ms),
+        record: (entry) => record($, entry),
+        log: (line) => $.ui.log(line),
+        background: (work) => {
+          void (async () => {
+            await serially(`compaction:${await $.session.id()}`, work);
+          })().catch(() => undefined);
+        },
+      },
+      e,
+      next,
+    ),
+  );
 
   on('turn.complete', async ($, e, next) => {
     const settled = await next(e);

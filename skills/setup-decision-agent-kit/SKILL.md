@@ -44,6 +44,7 @@ Settings are plugin options, set with `/plugin configure decision-agent-kit@deci
 | Option          | Values                    | Default  |
 | --------------- | ------------------------- | -------- |
 | `stopCheck`     | `off`, `shadow`, `on`     | `shadow` |
+| `compaction`    | `off`, `shadow`           | `shadow` |
 | `provider`      | `subq`, `jev`, `sage`     | `subq`   |
 | `apiKeyCommand` | a command that prints key | unset    |
 | `disabledPaths` | comma-separated folders   | unset    |
