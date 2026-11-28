@@ -132,10 +132,32 @@ describe('collectCandidates', () => {
   });
 
   it('takes the input to start after the previous compaction summary', () => {
-    const messages = [user('current work on src/now/current.ts'), ...call('Read', {}, 'ok')];
+    const messages = [
+      user('Summary: worked on src/old/before_summary.ts'),
+      user('current work on src/now/current.ts'),
+    ];
     const found = collectCandidates(messages);
-    expect(found.map((c) => c.name)).toEqual(['src/now/current.ts']);
-    expect(found.map((c) => c.name)).not.toContain('src/old/before_summary.ts');
+    expect(found.map((c) => c.name)).toContain('src/old/before_summary.ts');
+    expect(found.find((c) => c.name === 'src/old/before_summary.ts')?.protected).toBe(false);
+  });
+
+  it('protects names only from the person message that is the current request', () => {
+    const found = collectCandidates([
+      user('earlier src/older/ask.ts'),
+      ...call('Read', {}, 'ok'),
+      user('now src/current/ask.ts <system-reminder>only a reminder</system-reminder>'),
+      user('<system-reminder>reminder only, src/hidden/one.ts</system-reminder>'),
+    ]);
+    const byName = new Map(found.map((c) => [c.name, c.protected]));
+    expect(byName.get('src/current/ask.ts')).toBe(true);
+    expect(byName.get('src/older/ask.ts')).toBe(false);
+    expect(byName.has('src/hidden/one.ts')).toBe(false);
+  });
+
+  it('protects an edited path longer than the context limit', () => {
+    const path = `src/${'deep/'.repeat(50)}file.ts`;
+    const found = collectCandidates(call('Edit', { file_path: path }));
+    expect(found.find((c) => c.name === path)?.protected).toBe(true);
   });
 
   it('leaves out names that redaction would change', () => {
@@ -219,6 +241,29 @@ describe('buildCompactionList', () => {
     expect(sent).toContain('output_file_name.log');
   });
 
+  it('redacts before cutting the request to length', async () => {
+    const secret = `sk-${'k'.repeat(40)}`;
+    const messages = [
+      ...call('Bash', {}, 'some_candidate_x1'),
+      user(`${'x'.repeat(1000)} ${secret} ${'y'.repeat(560)}`),
+      assistant(`${'a'.repeat(1000)} ${secret} ${'b'.repeat(560)}`),
+    ];
+    const { ask, seen } = fakeAsker();
+    await buildCompactionList(messages, ask, 1000, never);
+    expect(JSON.stringify(seen[0])).not.toContain('k'.repeat(20));
+  });
+
+  it('sends the person request without harness reminders', async () => {
+    const messages = [
+      ...call('Bash', {}, 'some_candidate_x1'),
+      user('please do the thing <system-reminder>private reminder text</system-reminder>'),
+      user('<system-reminder>another reminder</system-reminder>'),
+    ];
+    const { ask, seen } = fakeAsker();
+    await buildCompactionList(messages, ask, 1000, never);
+    expect(seen[0]?.state.user_request).toBe('please do the thing');
+  });
+
   it('bounds the request near 16,000 characters', async () => {
     const long = 'word '.repeat(2000);
     const names = Array.from({ length: 80 }, (_v, i) => `${'n'.repeat(150)}_${i}`);
@@ -254,14 +299,22 @@ describe('buildCompactionList', () => {
   it('cuts to the budget, newest first, and never cuts protected for model picks', async () => {
     const protectedPaths = ['src/p/one_protected.ts', 'src/p/two_protected.ts'];
     const messages = [
-      user(`edit ${protectedPaths.join(' ')}`),
-      ...call('Bash', {}, 'other_candidate_aaaa other_candidate_bbbb'),
+      ...call('Edit', { file_path: protectedPaths[0] }),
+      ...call('Edit', { file_path: protectedPaths[1] }),
+      ...call('Bash', {}, 'newer_pick_a1'),
     ];
     const { ask } = fakeAsker();
     const cost = protectedPaths[0]!.length + 1 + protectedPaths[1]!.length;
     const options = { ...DEFAULT_COMPACTION_OPTIONS, budgetChars: cost + 5 };
     const built = await buildCompactionList(messages, ask, 1000, never, options);
     expect(built.listed.map((e) => e.name).sort()).toEqual([...protectedPaths].sort());
+    const roomy = { ...options, budgetChars: cost + 1 + 'newer_pick_a1'.length };
+    const all = await buildCompactionList(messages, ask, 1000, never, roomy);
+    expect(all.listed.map((e) => e.name)).toEqual([
+      'src/p/two_protected.ts',
+      'src/p/one_protected.ts',
+      'newer_pick_a1',
+    ]);
   });
 
   it('fills the budget with picks after the protected names, newest first', async () => {
@@ -278,11 +331,11 @@ describe('buildCompactionList', () => {
 
   it('keeps the most recently seen protected names when they alone overflow', async () => {
     const messages = [
-      user('first old_protected_name_a'),
-      user('second middle_protected_b'),
-      user('third newest_protected_cc'),
+      ...call('Write', { file_path: 'old_protected_name_a' }),
+      ...call('Write', { file_path: 'middle_protected_b' }),
+      ...call('Write', { file_path: 'newest_protected_cc' }),
     ];
-    const options = { ...DEFAULT_COMPACTION_OPTIONS, budgetChars: 25 + 1 + 24 };
+    const options = { ...DEFAULT_COMPACTION_OPTIONS, budgetChars: 19 + 1 + 18 };
     const built = await buildCompactionList(messages, undefined, 1000, never, options);
     expect(built.listed.map((e) => e.name)).toEqual(['newest_protected_cc', 'middle_protected_b']);
     expect(built.listed.every((e) => e.protected)).toBe(true);
@@ -378,6 +431,17 @@ describe('shadowCompaction', () => {
     expect(text).not.toContain('grep delta_function_name');
     expect(text).not.toContain('please fix');
     expect(entry.error).toBeUndefined();
+  });
+
+  it('counts a listed name in the summary only as a whole name', async () => {
+    const entry = await shadowCompaction({
+      trigger: 'manual',
+      messages: [...call('Edit', { file_path: 'a.ts' }), ...call('Edit', { file_path: 'b.ts' })],
+      summaryMessages: [user('changed data.ts and a.tsx, then b.ts.')],
+      timeoutMs: 1000,
+      sleep: never,
+    });
+    expect(entry.inSummary).toBe(1);
   });
 
   it('counts only listed names found in the summary', async () => {

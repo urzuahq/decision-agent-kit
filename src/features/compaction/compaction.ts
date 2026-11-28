@@ -86,8 +86,9 @@ function newestFirst(a: Candidate, b: Candidate): number {
  * Names in tool inputs, tool results and the person's messages. The messages
  * are taken to start after the previous compaction's summary: the engine
  * puts that summary in place of what it replaced, and the caller hands over
- * only what follows it. Text is redacted before names are read from
- * it, so a credential is neither sent nor listed.
+ * only what follows it. Protected: names in the person's current request,
+ * the last message they wrote, and paths the agent edited. Text is redacted
+ * before names are read from it, so a credential is neither sent nor listed.
  */
 export function collectCandidates(
   messages: readonly CompactMessage[],
@@ -97,8 +98,14 @@ export function collectCandidates(
   const found = new Map<string, Candidate>();
   let seq = 0;
 
-  const see = (name: string, text: string, index: number, isProtected: boolean) => {
-    if (name.length > chars) return;
+  const see = (
+    name: string,
+    text: string,
+    index: number,
+    isProtected: boolean,
+    anyLength = false,
+  ) => {
+    if (!anyLength && name.length > chars) return;
     seq += 1;
     const known = found.get(name);
     if (known) {
@@ -124,17 +131,18 @@ export function collectCandidates(
     for (const name of names(text)) see(name, text, index, isProtected);
   };
 
+  const request = lastPersonIndex(messages);
   messages.forEach((message, index) => {
     const answered = new Set((message.toolResults ?? []).map((result) => result.tool_use_id));
     if (message.role === 'user') {
-      scan(message.text.replace(REMINDER, ' '), index, true);
+      scan(personText(message), index, index === request);
     }
     for (const use of message.toolUses) {
       const json = inputJson(use.input);
       scan(json, index, false);
       if (EDIT_TOOLS.has(use.tool)) {
         for (const path of editedPaths(use.input)) {
-          if (redact(path) === path) see(path, json, index, true);
+          if (redact(path) === path) see(path, json, index, true, true);
         }
       }
       if (use.text !== undefined && !answered.has(use.tool_use_id)) {
@@ -148,10 +156,22 @@ export function collectCandidates(
   return [...found.values()].sort(newestFirst);
 }
 
-function lastText(messages: readonly CompactMessage[], role: 'user' | 'assistant'): string {
+function personText(message: CompactMessage): string {
+  return message.text.replace(REMINDER, ' ').trim();
+}
+
+function lastPersonIndex(messages: readonly CompactMessage[]): number {
   for (let i = messages.length - 1; i >= 0; i--) {
     const message = messages[i];
-    if (message && message.role === role && message.text.trim() !== '') return message.text;
+    if (message?.role === 'user' && personText(message) !== '') return i;
+  }
+  return -1;
+}
+
+function lastAgentText(messages: readonly CompactMessage[]): string {
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const message = messages[i];
+    if (message?.role === 'assistant' && message.text.trim() !== '') return message.text;
   }
   return '';
 }
@@ -191,9 +211,12 @@ export function buildState(
     .filter((candidate) => !candidate.protected)
     .sort(newestFirst)
     .slice(0, options.maxAsked);
+  const request = messages[lastPersonIndex(messages)];
+  const userRequest = abridge(redact(request ? personText(request) : ''), options.messageChars);
+  const lastAgentMessage = abridge(redact(lastAgentText(messages)), options.messageChars);
   const build = () => ({
-    user_request: redact(abridge(lastText(messages, 'user'), options.messageChars)),
-    last_agent_message: redact(abridge(lastText(messages, 'assistant'), options.messageChars)),
+    user_request: userRequest,
+    last_agent_message: lastAgentMessage,
     candidates: asked.map((candidate, i) => ({
       id: `n${i + 1}`,
       name: candidate.name,
@@ -301,6 +324,23 @@ export type ShadowInput = {
   now?: () => number;
 };
 
+const NAME_CHAR = /[A-Za-z0-9_./-]/;
+
+function appears(text: string, name: string): boolean {
+  for (let at = text.indexOf(name); at >= 0; at = text.indexOf(name, at + 1)) {
+    const before = text[at - 1];
+    const after = text[at + name.length];
+    if (
+      (before === undefined || !NAME_CHAR.test(before)) &&
+      (after === undefined ||
+        !NAME_CHAR.test(after) ||
+        (after === '.' && !NAME_CHAR.test(text[at + name.length + 1] ?? ' ')))
+    )
+      return true;
+  }
+  return false;
+}
+
 /** The ledger entry for the list a compaction would have been given. Names only. */
 export async function shadowCompaction(input: ShadowInput): Promise<LedgerEntry> {
   const now = input.now ?? Date.now;
@@ -313,7 +353,7 @@ export async function shadowCompaction(input: ShadowInput): Promise<LedgerEntry>
     input.options,
   );
   const summary = input.summaryMessages.map((message) => message.text).join('\n');
-  const inSummary = built.listed.filter((entry) => summary.includes(entry.name)).length;
+  const inSummary = built.listed.filter((entry) => appears(summary, entry.name)).length;
   const finished = now();
   return {
     at: new Date(finished).toISOString(),
