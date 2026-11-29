@@ -1,6 +1,6 @@
 ---
 Stable-Id: 01M8J7J9F8T7ZJHSRRHZZN0Q4X
-Status: Open
+Status: InProgress
 Kind: feature
 Milestone: MILE-9
 Depends-on: TASK-9
@@ -28,4 +28,4 @@ For each recorded compaction, and for simulated ones at earlier turns, we know h
 
 ## Evidence
 
-None yet.
+Started on 2026-11-29; Status set to InProgress by the maintainer's page decision #213.

@@ -19,12 +19,12 @@ type Block = {
   is_error?: boolean;
 };
 
-type Line = {
+export type Line = {
   type?: string;
   isSidechain?: boolean;
   isMeta?: boolean;
   isCompactSummary?: boolean;
-  message?: { role?: string; content?: unknown };
+  message?: { id?: string; role?: string; content?: unknown };
 };
 
 const NOT_A_PROMPT = /^\s*<(local-command-|command-name>)/;
@@ -70,6 +70,25 @@ function isPrompt(message: Message): boolean {
   return message.role === 'user' && message.text.trim() !== '' && !message.toolResults?.length;
 }
 
+/** The message a session row holds, or nothing for rows that are not part of the conversation. */
+export function rowMessage(line: Line): Message | undefined {
+  if (line.type !== 'user' && line.type !== 'assistant') return undefined;
+  if (line.isSidechain === true || line.isMeta === true || line.isCompactSummary === true) {
+    return undefined;
+  }
+  const message = toMessage(line);
+  if (message?.role === 'user' && !message.toolResults && NOT_A_PROMPT.test(message.text)) {
+    return undefined;
+  }
+  if (
+    message &&
+    (message.text.trim() !== '' || message.toolUses.length > 0 || message.toolResults)
+  ) {
+    return message;
+  }
+  return undefined;
+}
+
 /**
  * Splits a Claude Code session file into finished turns. A turn counts when it
  * ends on a reply with text and no tool call left open; subagent lines, meta
@@ -85,20 +104,8 @@ export function parseSession(text: string): Turn[] {
     } catch {
       continue;
     }
-    if (line.type !== 'user' && line.type !== 'assistant') continue;
-    if (line.isSidechain === true || line.isMeta === true || line.isCompactSummary === true) {
-      continue;
-    }
-    const message = toMessage(line);
-    if (message?.role === 'user' && !message.toolResults && NOT_A_PROMPT.test(message.text)) {
-      continue;
-    }
-    if (
-      message &&
-      (message.text.trim() !== '' || message.toolUses.length > 0 || message.toolResults)
-    ) {
-      messages.push(message);
-    }
+    const message = rowMessage(line);
+    if (message) messages.push(message);
   }
 
   const turns: Turn[] = [];

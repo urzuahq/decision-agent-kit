@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { names } from '../src/core/names.ts';
 
 type Block = { type?: string; text?: string; input?: unknown; content?: unknown };
-type Row = {
+export type Row = {
   type?: string;
   subtype?: string;
   uuid?: string;
@@ -37,7 +37,7 @@ function resultText(content: unknown): string {
   return content.map((part: Block) => (typeof part.text === 'string' ? part.text : '')).join('');
 }
 
-function text(row: Row, parts: { said: boolean; calls: boolean; results: boolean }): string {
+export function text(row: Row, parts: { said: boolean; calls: boolean; results: boolean }): string {
   const content = row.message?.content;
   if (typeof content === 'string') return parts.said ? content : '';
   if (!Array.isArray(content)) return '';
@@ -50,7 +50,13 @@ function text(row: Row, parts: { said: boolean; calls: boolean; results: boolean
   return out.join('\n');
 }
 
-const ALL = { said: true, calls: true, results: true };
+/** Rows the conversation is made of; the session also holds request blobs that re-send history. */
+export const inConversation = (row: { type?: string; subtype?: string }): boolean =>
+  row.type === 'user' ||
+  row.type === 'assistant' ||
+  (row.type === 'system' && row.subtype === 'compact_boundary');
+
+export const ALL = { said: true, calls: true, results: true };
 
 /**
  * For each compaction: names (see `names`) that existed before it and that the agent
@@ -58,7 +64,8 @@ const ALL = { said: true, calls: true, results: true };
  * compaction: in the summary, in a message the harness kept word for word, carried by a tool result
  * or prompt after the compaction, or none of these.
  */
-export function losses(rows: readonly Row[]): Loss[] {
+export function losses(all: readonly Row[]): Loss[] {
+  const rows = all.filter(inConversation);
   const boundaries = rows.flatMap((row, i) =>
     row.type === 'system' && row.subtype === 'compact_boundary' ? [i] : [],
   );
@@ -123,7 +130,7 @@ export function losses(rows: readonly Row[]): Loss[] {
   });
 }
 
-function parse(source: string): Row[] {
+export function parse(source: string): Row[] {
   const rows: Row[] = [];
   for (const line of source.split('\n')) {
     if (line.trim() === '') continue;
