@@ -2,7 +2,7 @@
 Stable-Id: 01M83AC3WDKXQWH9KS595EYQY5
 Status: Draft
 Date: 2026-11-23
-Version: '0.2'
+Version: '0.3'
 Author: beauwilliams
 Subject: Compaction
 ---
@@ -20,13 +20,13 @@ Recorded Claude Code sessions on the development machine hold 9 real compactions
 
 | | Names | Share |
 |---|---|---|
-| Used after a compaction, and present before it | 776 | |
-| In the harness's summary | 227 | 29% |
-| In a message the harness kept word for word | 18 | 2% |
-| Carried back by a later tool result or prompt first | 324 | 42% |
-| None of these | 207 | 27% |
+| Used after a compaction, and present before it | 743 | |
+| In the harness's summary | 221 | 30% |
+| In a message the harness kept word for word | 9 | 1% |
+| Carried back by a later tool result or prompt first | 226 | 30% |
+| None of these | 287 | 39% |
 
-The summary is a narrative; it keeps few of the exact strings work continues with, and most of the rest reach the agent again through later tool output. Some of those calls would have happened anyway, so this bounds the waste rather than measuring it. That gap is what this feature targets. Unlike trimming, it does not have to guess at arrival what will matter: at compaction, the whole conversation so far is known.
+The summary is a narrative; it keeps few of the exact strings work continues with. Of the 513 names neither the summary nor a kept message held, 44% reach the agent again through later tool output and 56% are explained by nothing the count sees, which includes names the agent rebuilt or had from elsewhere. Some of those calls would have happened anyway, so this bounds the waste rather than measuring it. That gap is what this feature targets. Unlike trimming, it does not have to guess at arrival what will matter: at compaction, the whole conversation so far is known.
 
 ## Harness support
 
@@ -80,10 +80,29 @@ Replay over recorded sessions, for each real compaction and for simulated ones a
 - **Refetches avoided:** names the agent fetched again after a real compaction that the list held.
 - **Effect on the summary:** in a live session, whether the listed names appear in the summary and the summary stays within its usual size.
 
+### Replay results
+
+`node eval/compaction-replay.ts --exclude scratchpad --ask`, then `--rescore` for the lines on top of the summary, over the maintainer's recorded sessions from all projects, with SubQ snap, one request per point (`docs/evidence/TASK-25/compaction-replay-report.txt`, TASK-25). Of the names the agent used after each point:
+
+| | Real compactions (9) | Simulated points (41) |
+|---|---|---|
+| Names used after, present before | 722 | 2,012 |
+| Rules-only list keeps | 23% (85% of the list unused) | 43% (83% unused) |
+| Model list (0.5) keeps | 1% (90% unused) | 2% (86% unused) |
+| Harness summary keeps | 29% | — |
+| Summary plus the rules-only list, if the summary kept every listed name | 42%; the names the summary lacked take about 3,500 characters, of a list that fills the 4,000-character budget | — |
+| Summary plus the model list, likewise | 30% | — |
+
+- The model said yes to almost no candidate: about 8 names per real compaction and 6 per simulated point at 0.5, nearly the same lists at 0.3 and 0.7. It does not beat the rules-only list, so by the rule above `on` would use rules only and send nothing.
+- The rules-only list on its own keeps less than the summary, but holds 92 used names the summary lacked. If the summarizer kept every listed name, the share would rise from 29% to at most 42%. The instructions would be the full list, up to the 4,000-character budget, and 85% of the listed names go unused.
+- Refetches avoided by the rules-only list: 30 of 217 at real compactions; the model list avoided none.
+- The summary's 29% here and 30% in the losses table above are different counts: the replay leaves the previous summary's names out of what existed before a point, as the live list does.
+- Not yet measured: whether the summarizer actually keeps listed names when told to, and what the longer instructions do to the summary. That needs live `on` runs.
+
 ## Open questions
 
 - Whether a short list added back after compaction (`SessionStart`, source `compact`) is more reliable than instructions to the summarizer.
-- Whether the rules-only list is enough, which would make this a feature with no model call at all.
+- Whether the rules-only list is enough, which would make this a feature with no model call at all. The replay above found the model list no better than rules (TASK-25).
 - Whether Codex is worth supporting through `compact_prompt`, which cannot change per compaction.
 
 ## Known gaps
@@ -99,3 +118,4 @@ Replay over recorded sessions, for each real compaction and for simulated ones a
 > |---|---|---|
 > | 2026-11-23 | Initial record. | **structural** |
 > | 2026-11-28 | Session counts regenerated: a trailing `.` or `:` is no longer part of a name, and a ninth compaction was recorded. | **substantive** |
+> | 2026-11-29 | Replay results added (TASK-25). Session counts regenerated without the harness's re-sent request rows, which had been read as conversation. | **substantive** |

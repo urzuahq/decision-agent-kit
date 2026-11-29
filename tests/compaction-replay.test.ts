@@ -8,6 +8,7 @@ import {
   render,
   replayPoint,
   replaySession,
+  rescore,
   score,
   usedAfter,
 } from '../eval/compaction-replay.ts';
@@ -466,5 +467,42 @@ describe('render', () => {
     expect(text).toContain(
       'rules                  listed 4, kept-used 2 (100% of used), noise 50%',
     );
+  });
+});
+
+describe('on top of the summary', () => {
+  it('counts used names the list adds that the summary lacked, and their characters', () => {
+    const scored = score(
+      ['src/in/summary_a.ts', 'src/added/used_b.ts', 'src/added/unused_c.ts'],
+      new Set(['src/in/summary_a.ts', 'src/added/used_b.ts']),
+      undefined,
+      new Set(['src/in/summary_a.ts']),
+    );
+    expect(scored.addedUsed).toBe(1);
+    expect(scored.addedChars).toBe(
+      'src/added/used_b.ts'.length + 1 + 'src/added/unused_c.ts'.length + 1,
+    );
+  });
+
+  it('rescores saved rules and model lists against the summary, with no request', async () => {
+    const point = realPoint();
+    const row = await replayPoint(point, context, undefined, wait);
+    const listed = (names: string[]) => ({ listed: names.length, keptUsed: 0, unused: 0, names });
+    const saved = { ...row, rules: listed([A, B, D]), model: { '0.5': listed([B]) } };
+    const again = rescore(saved, [point]);
+    expect(again?.used.sort()).toEqual([A, B].sort());
+    expect(again?.summaryKeptUsed).toBe(1);
+    expect(again?.rules).toMatchObject({
+      keptUsed: 2,
+      unused: 1,
+      addedUsed: 1,
+      addedChars: B.length + 1 + D.length + 1,
+    });
+    expect(again?.model?.['0.5']).toMatchObject({
+      keptUsed: 1,
+      addedUsed: 1,
+      addedChars: B.length + 1,
+    });
+    expect(rescore({ ...saved, messages: saved.messages + 1 }, [point])).toBeUndefined();
   });
 });
