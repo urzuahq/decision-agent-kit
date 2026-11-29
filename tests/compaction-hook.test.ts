@@ -443,6 +443,36 @@ describe('session.compact wiring', () => {
     expect(s.logs.join('\n')).not.toContain(KEY);
   });
 
+  it("records a stop check skip with the command's own error", async () => {
+    const s = await setup({ apiKeyCommand: 'print-key', timeoutMs: 999_999 }, {}, async () => {
+      throw new Error('timed out after 10000 ms');
+    });
+    Object.assign(s.$, {
+      clock: { sleep: () => new Promise(() => undefined) },
+      session: {
+        id: async () => 'sess',
+        cwd: async () => '/work',
+        messages: async () => [
+          {
+            role: 'assistant',
+            text: '',
+            toolUses: [{ tool_use_id: 't1', tool: 'Edit', input: { file_path: 'a.ts' } }],
+          },
+          {
+            role: 'user',
+            text: '',
+            toolUses: [],
+            toolResults: [{ tool_use_id: 't1', text: 'ok', isError: false }],
+          },
+        ],
+      },
+    });
+    const stop = s.handlers.get('turn.complete') as (...args: unknown[]) => Promise<unknown>;
+    await stop(s.$, { turnId: '1', reason: 'answer', answer: 'Done.' }, async () => ({}));
+    expect(s.logs).toEqual(['stop check skipped: timed out after 10000 ms']);
+    expect(s.ledger()).toContain('timed out after 10000 ms');
+  });
+
   it('records without waiting for a failed or timed-out command, and does not retry it', async () => {
     for (const failure of ['exit', 'timeout']) {
       let release: () => void = () => undefined;

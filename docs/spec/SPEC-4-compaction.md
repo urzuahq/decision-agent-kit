@@ -67,7 +67,7 @@ The hook never blocks compaction.
 
 Nothing goes to a decision provider, in any mode. The list is chosen on the machine by rule.
 
-Compaction resolves the chosen provider's key only to remove it from the list and the ledger; it never sends the key or hands it to anything. The key comes from `apiKey`, then the chosen provider's variable, then `apiKeyCommand`, in the stop check's order, and the lookup is shared with the stop check. With the stop check `shadow` or `on`, compaction may run `apiKeyCommand` in the background, after the compaction's result is returned, once per process; a failed or timed-out command is not retried, and its output and errors are not logged or recorded. With the stop check `off`, compaction does not run the command, so a key that comes only from `apiKeyCommand` is covered by the generic redactor alone. A key under 8 characters is not removed.
+Compaction resolves the chosen provider's key only to remove it from the list and the ledger; it never sends the key or hands it to anything. The key comes from `apiKey`, then the chosen provider's variable, then `apiKeyCommand`, in the stop check's order, and the lookup is shared with the stop check. With the stop check `shadow` or `on`, compaction may run `apiKeyCommand` in the background, after the compaction's result is returned, once per process by compaction; compaction does not retry a failed or timed-out command (the stop check still does, on its next turn), and its output and errors are not logged or recorded. With the stop check `off`, compaction does not run the command, so a key that comes only from `apiKeyCommand` is covered by the generic redactor alone. A key under 8 characters is not removed.
 
 ## What the ledger records
 

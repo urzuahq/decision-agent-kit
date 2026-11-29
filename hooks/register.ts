@@ -112,9 +112,12 @@ export async function resolveKey(
 const variableKeys = new Map<string, Promise<string | undefined>>();
 const commandKeys = new Map<string, Promise<string | undefined>>();
 
+const foundKeys = new Map<string, string>();
+
 /**
  * Shares one lookup per provider. A caller that retries starts a fresh lookup
- * after a failure; one that does not reuses the failure for the process.
+ * after a failure and sees its error; one that does not reuses the failure for
+ * the process and never sees an error.
  */
 async function cachedLookup(
   cache: Map<string, Promise<string | undefined>>,
@@ -123,22 +126,21 @@ async function cachedLookup(
   retryFailure: boolean,
 ): Promise<string | undefined> {
   const start = (): Promise<string | undefined> => {
-    const pending = lookup().then(
-      (key) => key || undefined,
-      () => undefined,
-    );
+    const pending = lookup().then((key) => key || undefined);
+    pending.catch(() => undefined);
     cache.set(id, pending);
     return pending;
   };
   const pending = cache.get(id);
+  if (!retryFailure) return (pending ?? start()).catch(() => undefined);
   if (!pending) return start();
-  const key = await pending;
-  if (key || !retryFailure) return key;
+  const key = await pending.catch(() => undefined);
+  if (key) return key;
   const current = cache.get(id);
   return current && current !== pending ? current : start();
 }
 
-/** Never throws; the command runs only when allowed. */
+/** Throws only for a caller that retries; the command runs only when allowed. */
 async function lookupKey(
   $: EngineInterface,
   config: Config,
@@ -165,12 +167,15 @@ async function lookupKey(
 }
 
 async function apiKey($: EngineInterface, config: Config): Promise<string> {
+  const cached = foundKeys.get(config.provider.id);
+  if (cached) return cached;
   const key = await lookupKey($, config, true, true);
   if (!key) {
     throw new Error(
       `no ${config.provider.name} API key: set apiKey, ${config.provider.keyVariable} or apiKeyCommand`,
     );
   }
+  foundKeys.set(config.provider.id, key);
   return key;
 }
 

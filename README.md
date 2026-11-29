@@ -166,9 +166,9 @@ Compaction sends nothing to any provider. At each compaction in Claude Code, the
 keep is chosen on the machine by rule; the compaction itself is unchanged, and the ledger records
 the names and the summary's length, never the text around them. Compaction resolves the chosen
 provider's key only to remove it from the list, and never sends it or hands it to anything. With the
-stop check `shadow` or `on`, it may run `apiKeyCommand` in the background, once per process. With
-the stop check `off`, a key that comes only from `apiKeyCommand` is covered by the generic redactor
-alone.
+stop check `shadow` or `on`, it may run `apiKeyCommand` in the background, once per process by
+compaction. With the stop check `off`, a key that comes only from `apiKeyCommand` is covered by the
+generic redactor alone.
 
 ## Development
 
