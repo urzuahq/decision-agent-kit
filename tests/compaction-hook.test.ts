@@ -923,6 +923,46 @@ describe('compaction on, robustness', () => {
     expect(logs).toEqual(['compaction on fell back: slow']);
   });
 
+  it('returns the result when background throws, on success, in failed() and in shadow', async () => {
+    const throwing = {
+      background: () => {
+        throw new Error('boom');
+      },
+    };
+    const { all, logs } = trialDeps(throwing);
+    await compactOn(all);
+    expect(logs).toEqual(['compaction on skipped: error']);
+    const skipped = { skip: 'blocked' };
+    expect(
+      await compactionHook(onConfig, trialDeps(throwing).all)(
+        { trigger: 'manual', messages: [msg('user', 'fix src/asked/about.ts')] },
+        async () => skipped,
+      ),
+    ).toBe(skipped);
+    const shadowLogs: string[] = [];
+    const shadowResult = { messages: [msg('user', 'summary')] };
+    const shadowDeps = deps({ ...throwing, log: (line) => shadowLogs.push(line) });
+    expect(
+      await compactionHook(config, shadowDeps.all)(
+        { trigger: 'manual', messages: [] },
+        async () => shadowResult,
+      ),
+    ).toBe(shadowResult);
+    expect(shadowLogs).toEqual(['compaction shadow skipped: error']);
+  });
+
+  it('returns the result and records nothing for an odd summary', async () => {
+    const odd = { messages: [null] as unknown as Msg[] };
+    for (const cfg of [onConfig, config]) {
+      const { all, recorded, settle } = trialDeps();
+      expect(
+        await compactionHook(cfg, all)({ trigger: 'manual', messages: [] }, async () => odd),
+      ).toBe(odd);
+      await settle();
+      expect(recorded).toEqual([]);
+    }
+  });
+
   it('writes the trial line when the ledger write fails', async () => {
     const { all, lines, logs, settle } = trialDeps({
       record: async () => {

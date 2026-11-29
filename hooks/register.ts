@@ -341,6 +341,16 @@ function summaryOf(e: CompactInput, out: NonNullable<CompactOutput['messages']>)
   return out.filter((m) => m.text.trim() !== '' && !(m.handle && inputHandles.has(m.handle)));
 }
 
+function safeLog(deps: CompactionDeps) {
+  return (line: string) => {
+    try {
+      deps.log(line);
+    } catch {
+      return;
+    }
+  };
+}
+
 async function prepare(deps: CompactionDeps, e: CompactInput): Promise<Prepared> {
   const [secrets, fingerprints] = await Promise.all([deps.knownSecrets(), deps.previousSummary()]);
   const previous = new Set(fingerprints);
@@ -371,32 +381,43 @@ export async function onCompact<E extends CompactInput, R extends CompactOutput>
   ) {
     return result;
   }
-  const summaryMessages = summaryOf(e, out);
-  deps.background(async () => {
+  const summaryMessages = (() => {
     try {
-      if (await deps.disabled()) return;
-      const previous = new Set(await deps.previousSummary());
-      const since = e.messages.filter(
-        (m) => !(m.role === 'user' && m.text.trim() !== '' && previous.has(fingerprint(m.text))),
-      );
-      const entry = shadowCompaction({
-        trigger: e.trigger,
-        messages: since,
-        summaryMessages,
-        tokensBefore: result.tokensBefore,
-        tokensAfter: result.tokensAfter,
-        secrets: await deps.knownSecrets(),
-      });
-      await deps.record({
-        ...entry,
-        summaryMessages: summaryMessages.length,
-        leftOut: e.messages.length - since.length,
-        summaryFingerprints: summaryMessages.map((m) => fingerprint(m.text)),
-      });
+      return summaryOf(e, out);
     } catch {
-      deps.log('compaction shadow skipped: error');
+      return undefined;
     }
-  });
+  })();
+  if (!summaryMessages) return result;
+  try {
+    deps.background(async () => {
+      try {
+        if (await deps.disabled()) return;
+        const previous = new Set(await deps.previousSummary());
+        const since = e.messages.filter(
+          (m) => !(m.role === 'user' && m.text.trim() !== '' && previous.has(fingerprint(m.text))),
+        );
+        const entry = shadowCompaction({
+          trigger: e.trigger,
+          messages: since,
+          summaryMessages,
+          tokensBefore: result.tokensBefore,
+          tokensAfter: result.tokensAfter,
+          secrets: await deps.knownSecrets(),
+        });
+        await deps.record({
+          ...entry,
+          summaryMessages: summaryMessages.length,
+          leftOut: e.messages.length - since.length,
+          summaryFingerprints: summaryMessages.map((m) => fingerprint(m.text)),
+        });
+      } catch {
+        safeLog(deps)('compaction shadow skipped: error');
+      }
+    });
+  } catch {
+    safeLog(deps)('compaction shadow skipped: error');
+  }
   return result;
 }
 
@@ -488,70 +509,80 @@ async function trialCompact<E extends CompactInput, R extends CompactOutput>(
   }
   const out = result.messages;
   if (!out) return result;
-  const summaryMessages = summaryOf(e, out);
+  const summaryMessages = (() => {
+    try {
+      return summaryOf(e, out);
+    } catch {
+      return [];
+    }
+  })();
   if (summaryMessages.length === 0) return result;
 
-  deps.background(async () => {
-    try {
-      let prepared: Prepared | undefined;
-      if (preparing) {
-        prepared = await preparing.catch(() => undefined);
-      } else {
-        const started = deps.now();
-        prepared = await prepare(deps, e);
-        ms = deps.now() - started;
-      }
-      const since = prepared?.since ?? e.messages;
-      const built = prepared?.built ?? { listed: [], candidates: [] };
-      const scored = shadowCompaction({
-        trigger: e.trigger,
-        messages: since,
-        summaryMessages,
-        tokensBefore: result.tokensBefore,
-        tokensAfter: result.tokensAfter,
-        built,
-      });
-      const entry = {
-        ...scored,
-        mode: 'on',
-        ms,
-        slot,
-        applied: block ? ('on' as const) : ('shadow' as const),
-        ...(fallback ? { fallback } : {}),
-        instructionsGiven: given,
-        ...(block ? { instructionsIntact: sent.instructions === withList(text, block) } : {}),
-        listChars: built.listed.length > 0 ? compactionBlock(built.listed).length : 0,
-        summaryMessages: summaryMessages.length,
-        leftOut: e.messages.length - since.length,
-        summaryFingerprints: summaryMessages.map((m) => fingerprint(m.text)),
-      };
-      const recorded = (async () => deps.record(entry))().then(
-        () => true,
-        () => false,
-      );
-      await deps
-        .trial({
-          kind: 'entry',
-          at: entry.at,
+  try {
+    deps.background(async () => {
+      try {
+        let prepared: Prepared | undefined;
+        if (preparing) {
+          prepared = await preparing.catch(() => undefined);
+        } else {
+          const started = deps.now();
+          prepared = await prepare(deps, e);
+          ms = deps.now() - started;
+        }
+        const since = prepared?.since ?? e.messages;
+        const built = prepared?.built ?? { listed: [], candidates: [] };
+        const scored = shadowCompaction({
           trigger: e.trigger,
+          messages: since,
+          summaryMessages,
+          tokensBefore: result.tokensBefore,
+          tokensAfter: result.tokensAfter,
+          built,
+        });
+        const entry = {
+          ...scored,
+          mode: 'on',
+          ms,
           slot,
-          applied: entry.applied,
+          applied: block ? ('on' as const) : ('shadow' as const),
           ...(fallback ? { fallback } : {}),
           instructionsGiven: given,
-          ...(entry.instructionsIntact === undefined
-            ? {}
-            : { instructionsIntact: entry.instructionsIntact }),
-          listedCount: built.listed.length,
-          inSummary: scored.inSummary as number,
-          summaryChars: scored.summaryChars as number,
-          listChars: entry.listChars,
-        })
-        .catch(() => log('compaction trial skipped: error'));
-      if (!(await recorded)) log('compaction on skipped: error');
-    } catch {
-      log('compaction on skipped: error');
-    }
-  });
+          ...(block ? { instructionsIntact: sent.instructions === withList(text, block) } : {}),
+          listChars: built.listed.length > 0 ? compactionBlock(built.listed).length : 0,
+          summaryMessages: summaryMessages.length,
+          leftOut: e.messages.length - since.length,
+          summaryFingerprints: summaryMessages.map((m) => fingerprint(m.text)),
+        };
+        const recorded = (async () => deps.record(entry))().then(
+          () => true,
+          () => false,
+        );
+        await deps
+          .trial({
+            kind: 'entry',
+            at: entry.at,
+            trigger: e.trigger,
+            slot,
+            applied: entry.applied,
+            ...(fallback ? { fallback } : {}),
+            instructionsGiven: given,
+            ...(entry.instructionsIntact === undefined
+              ? {}
+              : { instructionsIntact: entry.instructionsIntact }),
+            listedCount: built.listed.length,
+            inSummary: scored.inSummary as number,
+            summaryChars: scored.summaryChars as number,
+            listChars: entry.listChars,
+          })
+          .catch(() => log('compaction trial skipped: error'));
+        if (!(await recorded)) log('compaction on skipped: error');
+      } catch {
+        log('compaction on skipped: error');
+      }
+    });
+  } catch {
+    log('compaction on skipped: error');
+  }
   return result;
 }
 
