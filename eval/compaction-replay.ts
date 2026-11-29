@@ -1,18 +1,13 @@
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { setTimeout as sleep } from 'node:timers/promises';
 
 import { names } from '../src/core/names.ts';
 import { estimateTokens } from '../src/core/tokens.ts';
 import { transcriptChars, type Message } from '../src/core/transcript.ts';
-import { createAsker, type Asker, type Fetch } from '../src/decision/client.ts';
-import { resolveProvider } from '../src/decision/providers.ts';
 import {
   buildCompactionList,
   DEFAULT_COMPACTION_OPTIONS,
-  withinBudget,
-  type Candidate,
 } from '../src/features/compaction/compaction.ts';
 import { ALL, inConversation, parse, text, type Row } from './compaction-losses.ts';
 import { rowMessage, type Line } from './sessions.ts';
@@ -20,7 +15,6 @@ import { rowMessage, type Line } from './sessions.ts';
 export const THRESHOLDS = [0.3, 0.5, 0.7];
 export const SHARES = [0.25, 0.5, 0.75];
 export const LARGE_WINDOW_TOKENS = 100_000;
-const ASK_TIMEOUT_MS = 5000;
 
 type Raw = Row & Line;
 
@@ -277,60 +271,18 @@ export function score(
   return scored;
 }
 
-/** The list at one threshold: protected names, then the picks, most recently seen first, cut to the budget. */
-export function listAt(
-  candidates: readonly Candidate[],
-  probabilities: ReadonlyMap<string, number>,
-  threshold: number,
-  budget: number = DEFAULT_COMPACTION_OPTIONS.budgetChars,
-): string[] {
-  const ordered = [
-    ...candidates.filter((candidate) => candidate.protected).map((candidate) => candidate.name),
-    ...candidates
-      .filter((candidate) => !candidate.protected)
-      .filter((candidate) => (probabilities.get(candidate.name) ?? -1) >= threshold)
-      .map((candidate) => candidate.name),
-  ];
-  return withinBudget(ordered, budget);
-}
-
-type Captured = { state: { candidates?: { id: string; name: string }[] }; answers: unknown };
-
-function probabilitiesOf(captured: Captured): Map<string, number> {
-  const answers = captured.answers as Record<string, Record<string, number> | undefined>;
-  const found = new Map<string, number>();
-  for (const { id, name } of captured.state.candidates ?? []) {
-    const p = answers[id]?.noul;
-    if (typeof p === 'number' && Number.isFinite(p)) found.set(name, p);
-  }
-  return found;
-}
-
-export async function replayPoint(
+export function replayPoint(
   point: Point,
   context: { session: string; project: string },
-  ask: Asker | undefined,
-  wait: (ms: number) => Promise<unknown>,
   secrets: readonly string[] = [],
   budgetChars: number = DEFAULT_COMPACTION_OPTIONS.budgetChars,
-): Promise<PointRow> {
+): PointRow {
   const { used, refetched } = usedAfter(point.beforeNames, point.after, point.heldNames);
   const usedSet = new Set(used);
   const refetchedSet = point.kind === 'real' ? new Set(refetched) : undefined;
 
-  let captured: Captured | undefined;
-  const spy: Asker | undefined = ask
-    ? async (state, questions) => {
-        const result = await ask(state, questions);
-        captured = { state: state as Captured['state'], answers: result.answers };
-        return result;
-      }
-    : undefined;
-  const rules = await buildCompactionList(
+  const rules = buildCompactionList(
     point.before,
-    undefined,
-    0,
-    wait,
     { ...DEFAULT_COMPACTION_OPTIONS, budgetChars },
     secrets,
   );
@@ -354,32 +306,6 @@ export async function replayPoint(
   if (point.summaryNames) {
     row.summaryKeptUsed = used.filter((name) => point.summaryNames?.has(name)).length;
   }
-  if (!spy) return row;
-  const built = await buildCompactionList(
-    point.before,
-    spy,
-    ASK_TIMEOUT_MS,
-    wait,
-    DEFAULT_COMPACTION_OPTIONS,
-    secrets,
-  );
-  if (built.error !== undefined) {
-    row.modelError = built.error;
-    return row;
-  }
-  const probabilities = captured ? probabilitiesOf(captured) : new Map<string, number>();
-  const model: Record<string, Scored> = {};
-  for (const threshold of THRESHOLDS) {
-    model[String(threshold)] = score(
-      captured
-        ? listAt(built.candidates, probabilities, threshold)
-        : built.listed.map((entry) => entry.name),
-      usedSet,
-      refetchedSet,
-      point.summaryNames,
-    );
-  }
-  row.model = model;
   return row;
 }
 
@@ -418,17 +344,15 @@ export function rescore(row: PointRow, points: readonly Point[]): PointRow | und
   return again;
 }
 
-export async function replaySession(
+export function replaySession(
   rows: readonly Raw[],
   context: { session: string; project: string },
-  ask: Asker | undefined,
-  wait: (ms: number) => Promise<unknown>,
   secrets: readonly string[] = [],
   budgetChars: number = DEFAULT_COMPACTION_OPTIONS.budgetChars,
-): Promise<PointRow[]> {
+): PointRow[] {
   const out: PointRow[] = [];
   for (const point of findPoints(rows)) {
-    out.push(await replayPoint(point, context, ask, wait, secrets, budgetChars));
+    out.push(replayPoint(point, context, secrets, budgetChars));
   }
   return out;
 }
@@ -569,7 +493,7 @@ export function render(rows: readonly PointRow[], scanned?: number): string {
     `Sessions scanned: ${scanned ?? 'unknown'}. Sessions with at least one point: ${sessions}. Points: ${real.length} real, ${simulated.length} simulated.`,
     ran
       ? `Lists: rules only, and the model asked once per point, scored at thresholds ${THRESHOLDS.join(', ')} (${failed} points failed and are left out of the model totals; the rules line on the same points is printed beside it).`
-      : 'Lists: rules only. The model was not run and nothing was sent.',
+      : 'Lists: rules only. The model was evaluated in TASK-25 and is not run here.',
     'Each cell is listed/kept-used. Token counts are estimated at 2.8 characters per token.',
     '',
     'Per point',
@@ -646,11 +570,6 @@ function sessionFiles(
   return files;
 }
 
-const nodeFetch: Fetch = async (url, init) => {
-  const response = await fetch(url, init);
-  return { status: response.status, ok: response.ok, text: await response.text() };
-};
-
 function finish(
   out: string,
   rows: readonly PointRow[],
@@ -668,22 +587,6 @@ function finish(
   const summary = render(rows, scanned);
   writeFileSync(join(out, 'report.txt'), `${summary}\n`);
   console.log(summary);
-}
-
-/** The asker for a run: none unless `--ask` was given, and then only with the provider's key. */
-export function askerFor(
-  send: boolean,
-  providerName: string | undefined,
-  env: Readonly<Record<string, string | undefined>>,
-): { ask?: Asker; apiKey: string } {
-  if (!send) return { apiKey: '' };
-  const provider = resolveProvider(providerName);
-  const apiKey = env[provider.keyVariable] ?? '';
-  if (apiKey === '') throw new Error(`--ask needs ${provider.keyVariable}`);
-  return {
-    ask: createAsker({ apiKey, fetch: nodeFetch, sleep, url: provider.url, model: provider.model }),
-    apiKey,
-  };
 }
 
 async function main(): Promise<void> {
@@ -743,22 +646,17 @@ async function main(): Promise<void> {
     finish(out, again, scanned, false);
     return;
   }
-  const { ask, apiKey } = askerFor(process.argv.includes('--ask'), option('provider'), process.env);
-  const wait = (ms: number) => sleep(ms, undefined, { ref: false });
-
   const rows: PointRow[] = [];
   const files = sessionFiles(root, option('exclude'), option('project'));
   for (const file of files) {
     const source = readFileSync(file.path, 'utf8');
     rows.push(
-      ...(await replaySession(
+      ...replaySession(
         parse(source),
         { session: file.session, project: file.project },
-        ask,
-        wait,
-        apiKey === '' ? [] : [apiKey],
+        [],
         Number(option('budget') ?? DEFAULT_COMPACTION_OPTIONS.budgetChars),
-      )),
+      ),
     );
   }
   finish(out, rows, files.length, true);

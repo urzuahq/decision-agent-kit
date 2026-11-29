@@ -1,13 +1,13 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
   lastSummaryFingerprints,
   onCompact,
+  register,
   serially,
   resolveConfig,
   type CompactionDeps,
 } from '../hooks/register.ts';
-import type { Asker } from '../src/decision/client.ts';
 import type { LedgerEntry } from '../src/features/stop-check/ledger.ts';
 
 type Msg = {
@@ -28,9 +28,8 @@ function deps(overrides: Partial<CompactionDeps> = {}, recorded: LedgerEntry[] =
   const work: Promise<void>[] = [];
   const all: CompactionDeps = {
     disabled: async () => false,
-    asker: async () => undefined,
     previousSummary: async () => lastSummaryFingerprints(recorded),
-    sleep: () => new Promise(() => undefined),
+    knownSecrets: () => [],
     record: async (entry) => {
       recorded.push(entry);
     },
@@ -78,11 +77,13 @@ describe('compactionHook', () => {
       trigger: 'manual',
       tokensBefore: 9,
       tokensAfter: 1,
-      source: 'rules',
       inSummary: 1,
+      summaryChars: 'Summary of src/asked/about.ts'.length,
       summaryMessages: 1,
-      provider: 'subq',
     });
+    for (const key of ['source', 'provider', 'model', 'requestChars', 'inputTokens', 'error']) {
+      expect(recorded[0]).not.toHaveProperty(key);
+    }
   });
 
   it('passes a skip through and records nothing', async () => {
@@ -172,18 +173,9 @@ describe('compactionHook', () => {
     expect(second.summaryMessages).toBe(1);
   });
 
-  it('keeps the provider key out of the names, the request and the ledger', async () => {
-    const key = 'plainkey0123456789abcdefXYZ';
-    const sent: unknown[] = [];
-    const ask: Asker = async (state, questions) => {
-      sent.push(state);
-      return {
-        answers: Object.fromEntries(Object.keys(questions).map((id) => [id, { noul: 0.9 }])),
-        inputTokens: 1,
-        requests: 1,
-      };
-    };
-    const { all, recorded, settle } = deps({ asker: async () => ({ ask, key }) });
+  it('keeps a provider key that reached the transcript out of the names and the ledger', async () => {
+    const key = 'sk-abcdefghijklmnopqrstuvwxyz0123456789';
+    const { all, recorded, settle } = deps();
     const messages: Msg[] = [
       msg('user', 'show me the key'),
       {
@@ -201,9 +193,24 @@ describe('compactionHook', () => {
       messages: [msg('user', 'summary')],
     }));
     await settle();
-    expect(JSON.stringify(sent)).not.toContain(key);
+    const entry = recorded[0] as LedgerEntry & { listed: { name: string }[] };
     expect(JSON.stringify(recorded)).not.toContain(key);
-    expect(JSON.stringify(sent)).toContain('other_name_kept1');
+    expect(entry.listed.map((l) => l.name)).toContain('other_name_kept1');
+  });
+
+  it('scrubs a key the stop check already read, even one the redactor does not recognise', async () => {
+    const key = 'plainkey0123456789abcdefXYZ';
+    const run = async (known: string[]) => {
+      const { all, recorded, settle } = deps({ knownSecrets: () => known });
+      await compactionHook(config, all)(
+        { trigger: 'manual', messages: [msg('user', `use ${key} and src/kept/name_1.ts`)] },
+        async () => ({ messages: [msg('user', 'summary')] }),
+      );
+      await settle();
+      return JSON.stringify(recorded);
+    };
+    expect(await run([])).toContain(key);
+    expect(await run([key])).not.toContain(key);
   });
 
   it('never takes an empty message as the summary', async () => {
@@ -237,6 +244,67 @@ describe('compactionHook', () => {
     const entry = ledger[1] as LedgerEntry & { listed: { name: string }[] };
     expect(entry.listed.map((l) => l.name)).toEqual(['src/now/ask.ts']);
     expect(JSON.stringify(ledger)).not.toContain('Earlier');
+  });
+});
+
+describe('session.compact wiring', () => {
+  async function compactWith(options: Record<string, unknown>, text: string) {
+    const handlers = new Map<string, (...args: never[]) => unknown>();
+    register(
+      ((event: string, handler: (...args: never[]) => unknown) => {
+        handlers.set(event, handler);
+      }) as never,
+      options as never,
+    );
+    const files = new Map<string, string>();
+    const forbidden = (what: string) => () => {
+      throw new Error(`compaction must not use ${what}`);
+    };
+    const $ = {
+      env: {
+        get: async (name: string) => {
+          if (name.endsWith('_API_KEY')) throw new Error(`compaction must not read ${name}`);
+          return '/home/test';
+        },
+      },
+      http: { fetch: forbidden('http') },
+      process: { run: forbidden('process') },
+      session: { id: async () => 'sess', cwd: async () => '/work' },
+      clock: { sleep: forbidden('the clock') },
+      ui: { log: () => undefined },
+      fs: {
+        exists: async (path: string) => files.has(path),
+        read: async (path: string) => files.get(path) ?? '',
+        write: async (path: string, text: string) => void files.set(path, text),
+      },
+    };
+    const handler = handlers.get('session.compact') as (...args: unknown[]) => Promise<unknown>;
+    const result = { messages: [msg('user', 'Summary of src/asked/about.ts')] };
+    const out = await handler(
+      $,
+      { trigger: 'manual', messages: [msg('user', text, 'h1')] },
+      async () => result,
+    );
+    expect(out).toBe(result);
+    await vi.waitFor(() => expect(files.size).toBe(1));
+    const [written] = [...files.values()];
+    return written ?? '';
+  }
+
+  it('records a compaction without a key lookup, a command or a request', async () => {
+    const written = await compactWith({}, 'fix src/asked/about.ts');
+    expect(written).toContain('"feature":"compaction"');
+    expect(written).toContain('"summaryChars":');
+  });
+
+  it('scrubs the configured key when no check has read one', async () => {
+    const key = 'Fw7_qL2mZx9Rtb4Vn8Hc';
+    const written = await compactWith(
+      { apiKey: key, stopCheck: 'off' },
+      `fix src/asked/about.ts with ${key}`,
+    );
+    expect(written).toContain('src/asked/about.ts');
+    expect(written).not.toContain(key);
   });
 });
 

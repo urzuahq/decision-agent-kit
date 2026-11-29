@@ -1,6 +1,6 @@
 import type { EngineInterface, PluginOptions, Register } from 'claude-code';
 
-import { createAsker, type Asker, type Fetch } from '../src/decision/client.ts';
+import { createAsker, type Fetch } from '../src/decision/client.ts';
 import { resolveProvider, type Provider } from '../src/decision/providers.ts';
 import {
   checkStop,
@@ -170,8 +170,6 @@ function ledgerSettings(config: Config): { mode: Mode; provider: string; model: 
   return { mode: config.stopCheck, provider: config.provider.id, model: config.model };
 }
 
-export const COMPACTION_TIMEOUT_MS = 5000;
-
 type CompactInput = {
   trigger: string;
   agentId?: string;
@@ -186,9 +184,9 @@ type CompactOutput = {
 
 export type CompactionDeps = {
   disabled: () => Promise<boolean>;
-  asker: () => Promise<{ ask: Asker; key: string } | undefined>;
   previousSummary: () => Promise<readonly string[]>;
-  sleep: (ms: number) => Promise<unknown>;
+  /** The configured key and keys already read for another check; compaction never reads one itself. */
+  knownSecrets: () => readonly string[];
   record: (entry: LedgerEntry) => Promise<void>;
   log: (text: string) => void;
   background: (work: () => Promise<void>) => void;
@@ -221,7 +219,7 @@ export function lastSummaryFingerprints(entries: readonly LedgerEntry[]): string
  * is worked out after it, off the compaction's path.
  */
 export async function onCompact<E extends CompactInput, R extends CompactOutput>(
-  config: Pick<Config, 'compaction' | 'provider' | 'model'>,
+  config: Pick<Config, 'compaction'>,
   deps: CompactionDeps,
   e: E,
   next: (e: E) => Promise<R>,
@@ -247,22 +245,16 @@ export async function onCompact<E extends CompactInput, R extends CompactOutput>
       const since = e.messages.filter(
         (m) => !(m.role === 'user' && m.text.trim() !== '' && previous.has(fingerprint(m.text))),
       );
-      const asker = await deps.asker();
-      const entry = await shadowCompaction({
+      const entry = shadowCompaction({
         trigger: e.trigger,
         messages: since,
         summaryMessages,
         tokensBefore: result.tokensBefore,
         tokensAfter: result.tokensAfter,
-        ask: asker?.ask,
-        secrets: asker ? [asker.key] : [],
-        timeoutMs: COMPACTION_TIMEOUT_MS,
-        sleep: deps.sleep,
+        secrets: deps.knownSecrets(),
       });
       await deps.record({
         ...entry,
-        provider: config.provider.id,
-        model: config.model,
         summaryMessages: summaryMessages.length,
         leftOut: e.messages.length - since.length,
         summaryFingerprints: summaryMessages.map((m) => fingerprint(m.text)),
@@ -318,29 +310,11 @@ export const register: Register = (on, options) => {
       config,
       {
         disabled: async () => isDisabledFor(await $.session.cwd(), config.disabledPaths),
-        asker: async () => {
-          let key: string;
-          try {
-            key = await apiKey($, config);
-          } catch {
-            return undefined;
-          }
-          const fetch: Fetch = async (url, init) => {
-            const response = await $.http.fetch(url, init);
-            return { status: response.status, ok: response.ok, text: response.text };
-          };
-          const ask = createAsker({
-            apiKey: key,
-            fetch,
-            sleep: (ms) => $.clock.sleep(ms),
-            url: config.provider.url,
-            model: config.model,
-            maxRetries: 0,
-          });
-          return { ask, key };
-        },
         previousSummary: async () => lastSummaryFingerprints(await entries($)),
-        sleep: (ms) => $.clock.sleep(ms),
+        knownSecrets: () => [
+          ...(config.apiKey === undefined ? [] : [config.apiKey]),
+          ...cachedKeys.values(),
+        ],
         record: (entry) => record($, entry),
         log: (line) => $.ui.log(line),
         background: (work) => {
