@@ -2,7 +2,7 @@
 Stable-Id: 01M83AC3WDKXQWH9KS595EYQY5
 Status: Draft
 Date: 2026-11-23
-Version: '0.6'
+Version: '0.7'
 Author: beauwilliams
 Subject: Compaction
 ---
@@ -63,7 +63,7 @@ Keep each of these strings exactly as written somewhere in the summary:
 
 No line of description is asked for per name. The messages and the trigger are passed on unchanged, and the handler never skips or blocks a compaction or changes which messages are summarized.
 
-Unlike shadow, which records after the compaction, an `on` compaction builds the list before calling `next`. The `disabledPaths` check runs first. The 1-second limit runs from the end of that check until the block is ready, and covers reading the previous summary's fingerprints from the ledger and building the list, together. The slot is read before it, untimed; it decides whether there is a list to build at all. In an `on` slot the key lookup below is awaited inside the same limit, before the list is built, so the list is scrubbed before it reaches the instructions; a lookup that has not finished in time, such as a slow `apiKeyCommand`, gives `fallback: slow`, and the lookup carries on in the background for later compactions; a lookup that fails gives the list scrubbed of the keys known so far, as in shadow. The asynchronous reads are raced against it. The candidate scan is synchronous and cannot be interrupted, so its time is measured when it finishes. ADR-12 asks for the instructions unchanged when the list is "not ready within 1 second"; because of the synchronous scan, a slow build is discarded after it finishes, and it still delays that compaction by its own length. The budget and the candidate scan bound it.
+Unlike shadow, which records after the compaction, an `on` compaction builds the list before calling `next`. The `disabledPaths` check runs first, then the slot is read and taken, both untimed; the slot decides whether there is a list to build at all. The 1-second limit runs from when the slot has been taken until the block is ready, and covers reading the previous summary's fingerprints from the ledger and building the list, together. In an `on` slot the key lookup below is awaited inside the same limit, before the list is built, so the list is scrubbed before it reaches the instructions; a lookup that has not finished in time, such as a slow `apiKeyCommand`, gives `fallback: slow`, and the lookup carries on in the background for later compactions; a lookup that fails gives the list scrubbed of the keys known so far, as in shadow. The asynchronous reads are raced against it. The candidate scan is synchronous and cannot be interrupted, so its time is measured when it finishes. ADR-12 asks for the instructions unchanged when the list is "not ready within 1 second"; because of the synchronous scan, a slow build is discarded after it finishes, and it still delays that compaction by its own length. The budget and the candidate scan bound it.
 
 The instructions are passed on unchanged when the build throws (`fallback: error`), passes 1 second (`slow`), or yields no names (`empty`, which ADR-12 does not name). In every mode, a failure is logged by its category only, never by an error's text; this changes the shadow path, which logged the error's message before TASK-27.
 
@@ -73,11 +73,11 @@ Nothing is added, no slot is taken and no entry is recorded for `precompute` com
 
 - `off`: does nothing and sends nothing.
 - `shadow` (default, ADR-3, ADR-6): at each compaction, records the list it would have given; the harness compacts as usual. No provider key is needed and nothing is sent; see below for how the chosen provider's key is kept out of the list. The summary is compared with the list afterwards, in the ledger, without its text. Only Claude Code is handled; the Codex command hook records nothing for compaction.
-- `on`: Claude Code only, opt-in through the `compaction` setting, documented as ADR-12's trial; the setting accepts `off`, `shadow` and `on`. TASK-27 builds this route; until it lands the setting accepts `off` and `shadow` only.
+- `on`: Claude Code only, opt-in through the `compaction` setting, documented as ADR-12's trial; the setting accepts `off`, `shadow` and `on`. TASK-27 built this route.
 
 ### Alternation
 
-With `compaction: on`, compactions alternate between an `on` slot and a shadow slot. The slot is kept per machine in `~/.claude/decision-agent-kit/compaction-trial.json`, as `{"next":"on"}` or `{"next":"shadow"}`, which only the plugin reads or writes, and only with `compaction: on`. A missing, unreadable or malformed file reads as `on`; if it cannot be written, the compaction goes ahead, the failure is logged as `slot`, and every compaction reads as `on` until it can be; `/decisions` shows the `on` and shadow counts, so the imbalance is visible. A compaction takes the slot when it starts, after the skips above, and writes the other slot back at once. A compaction whose `next` throws, returns `skip` or returns no summary messages has used its slot and records no ledger entry; in an `on` slot whose `next` throws, a `failed` line is written to the trial file (below). A fallback uses up an `on` slot. Switching `compaction` to `shadow` or `off` and back leaves the file as it was.
+With `compaction: on`, compactions alternate between an `on` slot and a shadow slot. The slot is kept per machine in `~/.claude/decision-agent-kit/compaction-trial.json`, as `{"next":"on"}` or `{"next":"shadow"}`, which only the plugin reads or writes, and only with `compaction: on`. A missing, unreadable or malformed file reads as `on`; if it cannot be written, that compaction runs as `on`, whatever the file said, the failure is logged as `slot`, and every compaction runs as `on` until it can be written; `/decisions` shows the `on` and shadow counts, so the imbalance is visible. A compaction takes the slot when it starts, after the skips above, and writes the other slot back at once. A compaction whose `next` throws, returns `skip` or returns no summary messages has used its slot and records no ledger entry; in an `on` slot whose `next` throws or returns `skip`, a `failed` line is written to the trial file (below), so a blocked compaction reaches ADR-12's first stop. One with no summary messages writes nothing. A fallback uses up an `on` slot. Switching `compaction` to `shadow` or `off` and back leaves the file as it was.
 
 Neither file is locked across processes, and the plugin's file interface has no append, so each write reads the file and writes it back whole. Two sessions compacting at the same moment can take the same slot, which only makes the alternation drift, and can lose one of two trial-file lines written at once. The trial runs in one person's sessions, where that is rare, and the loss is accepted rather than locked against. The trial file grows by one short line per compaction, a few hundred over the trial's 6 weeks.
 
@@ -105,7 +105,7 @@ The person's text is never recorded, and the handler copies `instructions` into 
 `~/.claude/decision-agent-kit/compaction-trial.jsonl` holds three kinds of line, and nothing else:
 
 - `{"kind":"entry", ...}` for each ledger entry, with only `at`, `session`, `trigger`, `slot`, `applied`, `fallback`, `instructionsGiven`, `instructionsIntact`, `listedCount`, `inSummary`, `summaryChars` and `listChars`;
-- `{"kind":"failed","at","session","trigger","slot":"on"}` for an `on` slot whose `next` threw;
+- `{"kind":"failed","at","session","trigger","slot":"on","reason"}` for an `on` slot whose `next` threw (`reason: threw`) or returned `skip` (`reason: skipped`);
 - `{"kind":"label","label":"bad","session","at"}`, where `at` is the labelled entry's.
 
 No line holds names, text or fingerprints. The plugin's file interface reads and writes known paths but cannot list a directory, so the trial is counted from this file rather than from every session's ledger.
@@ -178,3 +178,4 @@ Replay over recorded sessions, for each real compaction and for simulated ones a
 > | 2026-11-29 | Model dropped from compaction (ADR-12, TASK-26). | **substantive** |
 > | 2026-11-29 | Compaction resolves the provider key only to remove it from the list (TASK-29). | **substantive** |
 > | 2026-11-29 | The `on` route for ADR-12's trial: what the summarizer is told, alternation, fallback, ledger fields and the trial in `/decisions`; the list budget is 2,000 characters (TASK-27). | **substantive** |
+> | 2026-11-29 | A `skip` in an `on` slot writes a `failed` line with `reason`; an unwritable slot file runs the compaction as `on`; the 1-second limit starts once the slot is taken (TASK-27). | **substantive** |

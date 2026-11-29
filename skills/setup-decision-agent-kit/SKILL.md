@@ -20,6 +20,10 @@ stop; do not improvise an install.
 - Ask the user where they keep secrets before touching a key. Prefer a command that reads the key
   from their password manager over a key stored in a file.
 - Leave the mode at `shadow` unless the user asks for `on`.
+- Leave `compaction` at `shadow` unless the user asks for `on`. `on` is an opt-in trial (ADR-12):
+  every other Claude Code compaction adds a list of names, at most 2,000 characters, to the
+  summary's instructions after any `/compact` text, and the rest run in shadow. Nothing is sent to
+  a provider in either mode.
 - Tell the user what leaves the machine (see the end) before the first check runs.
 
 ## 1. Work out which harness you are in
@@ -44,7 +48,7 @@ Settings are plugin options, set with `/plugin configure decision-agent-kit@deci
 | Option          | Values                    | Default  |
 | --------------- | ------------------------- | -------- |
 | `stopCheck`     | `off`, `shadow`, `on`     | `shadow` |
-| `compaction`    | `off`, `shadow`           | `shadow` |
+| `compaction`    | `off`, `shadow`, `on`     | `shadow` |
 | `provider`      | `subq`, `jev`, `sage`     | `subq`   |
 | `apiKeyCommand` | a command that prints key | unset    |
 | `disabledPaths` | comma-separated folders   | unset    |

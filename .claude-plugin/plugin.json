@@ -17,8 +17,8 @@
     "compaction": {
       "type": "string",
       "title": "Compaction",
-      "description": "off: never runs. shadow: at each compaction, records which names it would have asked the summary to keep; the compaction itself is unchanged.",
-      "options": ["off", "shadow"],
+      "description": "off: never runs. shadow: at each compaction, records which names it would have asked the summary to keep; the compaction itself is unchanged. on: an opt-in trial (ADR-12); every other compaction adds a list of up to 2,000 characters of names to the summary's instructions, after any /compact text, and the rest run in shadow. The default stays shadow.",
+      "options": ["off", "shadow", "on"],
       "default": "shadow"
     },
     "provider": {

@@ -19,12 +19,12 @@ each harness gets a thin adapter, and each model is a base address, a model name
 | TypeSafe Jev   | Configured from its documentation, not yet called |
 | Levanto Sage   | Configured from its documentation, not yet called |
 
-| Check                                | Status                            |
-| ------------------------------------ | --------------------------------- |
-| Stop check: is the turn really done? | Works, in shadow mode by default  |
-| Trimming tool output as it arrives   | Measured and parked (SPEC-2)      |
-| Compaction that keeps items verbatim | Shadow only, Claude Code (SPEC-4) |
-| Risk gate on shell commands          | Measured and parked (SPEC-3)      |
+| Check                                | Status                                                           |
+| ------------------------------------ | ---------------------------------------------------------------- |
+| Stop check: is the turn really done? | Works, in shadow mode by default                                 |
+| Trimming tool output as it arrives   | Measured and parked (SPEC-2)                                     |
+| Compaction that keeps items verbatim | Shadow by default, `on` as an opt-in trial, Claude Code (SPEC-4) |
+| Risk gate on shell commands          | Measured and parked (SPEC-3)                                     |
 
 The plan is in [`docs/epic/`](docs/epic/), and what each check has been measured to do is in its
 spec.
@@ -169,6 +169,15 @@ provider's key only to remove it from the list, and never sends it or hands it t
 stop check `shadow` or `on`, it may run `apiKeyCommand` in the background, once per process by
 compaction. With the stop check `off`, a key that comes only from `apiKeyCommand` is covered by the
 generic redactor alone.
+
+`compaction: on` is an opt-in trial (ADR-12); the default stays `shadow`. Compactions then
+alternate: one adds the list, names only and at most 2,000 characters, to the summary's
+instructions after any `/compact` text the person gave, and the next runs in shadow. If the list is
+not ready within 1 second, fails or is empty, the instructions go through unchanged. Each
+compaction that returns a summary adds a line of counts, never names or text, to
+`~/.claude/decision-agent-kit/compaction-trial.jsonl`; one in an `on` slot that throws or is
+skipped adds a `failed` line instead, and one with no summary messages writes nothing; `/decisions` shows the trial's state and
+`/decisions bad compaction` labels the session's last compaction that added the list.
 
 ## Development
 
