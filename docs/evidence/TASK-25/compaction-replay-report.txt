@@ -1,0 +1,90 @@
+2026-11-29. `node eval/compaction-replay.ts --exclude scratchpad --ask` at commit 3a52325 with SubQ snap (subq-snap-1.2), one request per point (50 requests, none failed), then `--rescore`, which scored the same saved lists again with no new requests to add the "on top of the summary" lines. Rescoring recounts use from the sessions as they were then: 47 rows were rescored, and 3 simulated rows from a session still being written to no longer matched a point and are kept as first scored. Sessions from all of the maintainer's Claude Code projects on the development machine (page decision #196), main conversation only, leaving out sessions run in throwaway scratch directories to test the plugin. Counts only; no names or session text are stored here.
+
+Compaction replay
+
+Sessions scanned: 41. Sessions with at least one point: 6. Points: 9 real, 41 simulated.
+Lists: rules only, and the model asked once per point, scored at thresholds 0.3, 0.5, 0.7 (0 points failed and are left out of the model totals; the rules line on the same points is printed beside it).
+Each cell is listed/kept-used. Token counts are estimated at 2.8 characters per token.
+
+Per point
+# | kind | where | est tokens | used | refetched | rules | model 0.3 | model 0.5 | model 0.7 | summary kept-used
+1 | real | compaction | 193770 | 145 | 37 | 124/30 | 12/1 | 12/1 | 12/1 | 41
+2 | simulated | 25% | 62257 | 69 | 8 | 199/39 | 0/0 | 0/0 | 0/0 | -
+3 | simulated | 50% | 119591 | 74 | 16 | 184/28 | 5/0 | 5/0 | 5/0 | -
+4 | simulated | 75% | 167335 | 50 | 12 | 111/8 | 7/0 | 7/0 | 7/0 | -
+5 | real | compaction | 225099 | 153 | 58 | 123/24 | 4/0 | 2/0 | 2/0 | 49
+6 | simulated | 25% | 47178 | 43 | 9 | 123/19 | 1/1 | 0/0 | 0/0 | -
+7 | simulated | 50% | 98946 | 95 | 14 | 164/40 | 2/2 | 1/1 | 1/1 | -
+8 | simulated | 75% | 162974 | 83 | 14 | 139/21 | 4/0 | 4/0 | 4/0 | -
+9 | real | compaction | 250676 | 96 | 45 | 116/12 | 3/0 | 3/0 | 3/0 | 13
+10 | simulated | 25% | 80110 | 120 | 38 | 154/23 | 2/0 | 2/0 | 2/0 | -
+11 | simulated | 50% | 141847 | 117 | 19 | 130/21 | 2/0 | 2/0 | 2/0 | -
+12 | simulated | 75% | 198544 | 72 | 6 | 145/33 | 5/2 | 4/1 | 3/0 | -
+13 | real | compaction | 208121 | 102 | 24 | 156/33 | 6/2 | 6/2 | 6/2 | 38
+14 | simulated | 25% | 69544 | 48 | 11 | 130/17 | 0/0 | 0/0 | 0/0 | -
+15 | simulated | 50% | 130808 | 61 | 13 | 156/16 | 5/2 | 5/2 | 5/2 | -
+16 | simulated | 75% | 164263 | 51 | 14 | 140/33 | 4/2 | 4/2 | 4/2 | -
+17 | simulated | 25% | 49124 | 83 | 8 | 191/54 | 2/0 | 1/0 | 1/0 | -
+18 | simulated | 50% | 79705 | 56 | 6 | 169/29 | 27/2 | 27/2 | 27/2 | -
+19 | simulated | 75% | 107416 | 58 | 7 | 115/30 | 5/1 | 3/0 | 3/0 | -
+20 | real | compaction | 105501 | 16 | 1 | 136/2 | 3/0 | 3/0 | 3/0 | 7
+21 | simulated | 25% | 30913 | 17 | 3 | 127/16 | 2/0 | 0/0 | 0/0 | -
+22 | simulated | 50% | 50737 | 60 | 11 | 145/37 | 2/1 | 2/1 | 2/1 | -
+23 | simulated | 75% | 69530 | 32 | 2 | 98/7 | 3/0 | 3/0 | 3/0 | -
+24 | simulated | 25% | 463 | 0 | 0 | 13/0 | 4/0 | 0/0 | 0/0 | -
+25 | simulated | 50% | 4248 | 5 | 0 | 76/4 | 9/1 | 8/1 | 8/1 | -
+26 | simulated | 75% | 9993 | 2 | 0 | 77/0 | 0/0 | 0/0 | 0/0 | -
+27 | real | compaction | 128614 | 57 | 21 | 80/5 | 13/1 | 13/1 | 13/1 | 7
+28 | simulated | 25% | 31549 | 55 | 18 | 139/20 | 2/0 | 2/0 | 2/0 | -
+29 | simulated | 50% | 71782 | 53 | 22 | 123/14 | 92/6 | 88/4 | 88/4 | -
+30 | simulated | 75% | 111685 | 28 | 12 | 85/2 | 7/0 | 6/0 | 6/0 | -
+31 | simulated | 25% | 6907 | 19 | 1 | 109/19 | 0/0 | 0/0 | 0/0 | -
+32 | simulated | 50% | 21826 | 27 | 7 | 153/20 | 9/4 | 3/2 | 1/1 | -
+33 | simulated | 75% | 32064 | 13 | 1 | 119/10 | 1/0 | 1/0 | 1/0 | -
+34 | real | compaction | 107677 | 12 | 5 | 98/2 | 5/1 | 5/1 | 5/1 | 1
+35 | simulated | 25% | 31305 | 30 | 2 | 132/21 | 7/1 | 7/1 | 7/1 | -
+36 | simulated | 50% | 54353 | 29 | 2 | 141/20 | 0/0 | 0/0 | 0/0 | -
+37 | simulated | 75% | 78858 | 17 | 1 | 123/11 | 0/0 | 0/0 | 0/0 | -
+38 | simulated | 25% | 4120 | 8 | 1 | 60/8 | 2/0 | 0/0 | 0/0 | -
+39 | simulated | 50% | 14417 | 22 | 0 | 130/14 | 0/0 | 0/0 | 0/0 | -
+40 | simulated | 75% | 20483 | 5 | 0 | 130/3 | 1/0 | 1/0 | 1/0 | -
+41 | simulated | over 100k | 103629 | 80 | 18 | 100/11 | 4/3 | 4/3 | 4/3 | -
+42 | real | compaction | 142559 | 74 | 17 | 149/32 | 18/2 | 18/2 | 18/2 | 21
+43 | simulated | 25% | 35269 | 55 | 8 | 116/24 | 1/0 | 1/0 | 1/0 | -
+44 | simulated | 50% | 74217 | 88 | 11 | 140/55 | 2/1 | 2/1 | 2/1 | -
+45 | simulated | 75% | 112561 | 80 | 14 | 140/39 | 17/4 | 16/3 | 16/3 | -
+46 | real | compaction | 217267 | 67 | 9 | 116/29 | 11/0 | 11/0 | 11/0 | 34
+47 | simulated | 25% | 55758 | 67 | 24 | 128/34 | 4/0 | 3/0 | 3/0 | -
+48 | simulated | 50% | 118405 | 75 | 21 | 155/34 | 29/10 | 29/10 | 29/10 | -
+49 | simulated | 75% | 175813 | 50 | 8 | 111/31 | 6/0 | 6/0 | 6/0 | -
+50 | simulated | 75% | 41284 | 18 | 4 | 135/7 | 3/1 | 3/1 | 3/1 | -
+
+Totals
+Real compactions (9 points)
+  names used after: 722; refetched: 217
+  rules                  listed 1098, kept-used 169 (23% of used), noise 85%, refetches avoided 30 of 217
+  rules, same 9          listed 1098, kept-used 169 (23% of used), noise 85%, refetches avoided 30 of 217
+  model >= 0.3           listed 75, kept-used 7 (1% of used), noise 91%, refetches avoided 0 of 217
+  model >= 0.5           listed 73, kept-used 7 (1% of used), noise 90%, refetches avoided 0 of 217
+  model >= 0.7           listed 73, kept-used 7 (1% of used), noise 90%, refetches avoided 0 of 217
+  summary                kept-used 211 (29% of used)
+  summary + rules        kept-used 303 (42% of used): adds 92 the summary lacked; names it lacked take 3546 characters per compaction, of a list up to the 4,000-character budget
+  summary + model 0.5    kept-used 213 (30% of used): adds 2 the summary lacked; names it lacked take 421 characters per compaction, of a list up to the 4,000-character budget
+
+Simulated points (41 points)
+  names used after: 2015; refetched: 386
+  rules                  listed 5255, kept-used 872 (43% of used), noise 83%
+  rules, same 41         listed 5255, kept-used 872 (43% of used), noise 83%
+  model >= 0.3           listed 278, kept-used 44 (2% of used), noise 84%
+  model >= 0.5           listed 250, kept-used 35 (2% of used), noise 86%
+  model >= 0.7           listed 247, kept-used 33 (2% of used), noise 87%
+
+Limits
+- Names (paths, identifiers, hashes, flags) are a proxy for what the work needs.
+- Use that leaves no trace in a message or a tool input is not counted.
+- A refetch cannot be told apart from a call that would have happened anyway.
+- What the agent used after a real compaction was shaped by the summary it got, which favours the summary.
+- The sessions are one person's.
+- Simulated points have no summary to compare with, and no refetches are scored for them.
+- Names in the previous compaction's summary are not counted as existing before the point, as the live list does not see them; this slightly under-credits the summary.
+- Sessions still being written to when the replay ran grow between runs, so a re-run gives slightly different counts.

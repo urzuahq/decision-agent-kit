@@ -31,6 +31,10 @@ export type Scored = {
   unused: number;
   /** Real compactions only: refetched names the list held. */
   refetchesAvoided?: number;
+  /** Real compactions only: used names the list held and the summary did not. */
+  addedUsed?: number;
+  /** Real compactions only: characters of the listed names the summary did not hold, one line each. */
+  addedChars?: number;
   names: string[];
 };
 
@@ -255,6 +259,7 @@ export function score(
   listed: readonly string[],
   used: ReadonlySet<string>,
   refetched?: ReadonlySet<string>,
+  summary?: ReadonlySet<string>,
 ): Scored {
   const keptUsed = listed.filter((name) => used.has(name)).length;
   const scored: Scored = {
@@ -264,6 +269,11 @@ export function score(
     names: [...listed],
   };
   if (refetched) scored.refetchesAvoided = listed.filter((name) => refetched.has(name)).length;
+  if (summary) {
+    const added = listed.filter((name) => !summary.has(name));
+    scored.addedUsed = added.filter((name) => used.has(name)).length;
+    scored.addedChars = added.reduce((n, name) => n + name.length + 1, 0);
+  }
   return scored;
 }
 
@@ -336,6 +346,7 @@ export async function replayPoint(
       rules.listed.map((entry) => entry.name),
       usedSet,
       refetchedSet,
+      point.summaryNames,
     ),
   };
   if (point.trigger !== undefined) row.trigger = point.trigger;
@@ -364,10 +375,46 @@ export async function replayPoint(
         : built.listed.map((entry) => entry.name),
       usedSet,
       refetchedSet,
+      point.summaryNames,
     );
   }
   row.model = model;
   return row;
+}
+
+/**
+ * Scores a saved row's lists again against the session as it is now, so a
+ * measure added later needs no new requests. Only the listed names are reused.
+ */
+export function rescore(row: PointRow, points: readonly Point[]): PointRow | undefined {
+  const point = points.find(
+    (candidate) =>
+      candidate.kind === row.kind &&
+      candidate.where === row.where &&
+      candidate.before.length === row.messages,
+  );
+  if (!point) return undefined;
+  const { used, refetched } = usedAfter(point.beforeNames, point.after, point.heldNames);
+  const usedSet = new Set(used);
+  const refetchedSet = point.kind === 'real' ? new Set(refetched) : undefined;
+  const again: PointRow = {
+    ...row,
+    used,
+    refetched,
+    rules: score(row.rules.names, usedSet, refetchedSet, point.summaryNames),
+  };
+  if (point.summaryNames) {
+    again.summaryKeptUsed = used.filter((name) => point.summaryNames?.has(name)).length;
+  }
+  if (row.model) {
+    again.model = Object.fromEntries(
+      Object.entries(row.model).map(([key, scored]) => [
+        key,
+        score(scored.names, usedSet, refetchedSet, point.summaryNames),
+      ]),
+    );
+  }
+  return again;
 }
 
 export async function replaySession(
@@ -393,10 +440,30 @@ function cell(scored: Scored | undefined, ran: boolean, failed: boolean): string
   return `${scored.listed}/${scored.keptUsed}`;
 }
 
-type Totals = { used: number; listed: number; keptUsed: number; unused: number; avoided: number };
+type Totals = {
+  used: number;
+  listed: number;
+  keptUsed: number;
+  unused: number;
+  avoided: number;
+  addedUsed: number;
+  addedChars: number;
+  summaryKept: number;
+  points: number;
+};
 
 function total(rows: readonly PointRow[], pick: (row: PointRow) => Scored | undefined): Totals {
-  const sum: Totals = { used: 0, listed: 0, keptUsed: 0, unused: 0, avoided: 0 };
+  const sum: Totals = {
+    used: 0,
+    listed: 0,
+    keptUsed: 0,
+    unused: 0,
+    avoided: 0,
+    addedUsed: 0,
+    addedChars: 0,
+    summaryKept: 0,
+    points: 0,
+  };
   for (const row of rows) {
     const scored = pick(row);
     if (!scored) continue;
@@ -405,6 +472,10 @@ function total(rows: readonly PointRow[], pick: (row: PointRow) => Scored | unde
     sum.keptUsed += scored.keptUsed;
     sum.unused += scored.unused;
     sum.avoided += scored.refetchesAvoided ?? 0;
+    sum.addedUsed += scored.addedUsed ?? 0;
+    sum.addedChars += scored.addedChars ?? 0;
+    sum.summaryKept += row.summaryKeptUsed ?? 0;
+    sum.points += 1;
   }
   return sum;
 }
@@ -459,6 +530,27 @@ function totalsBlock(
     const used = rows.reduce((n, row) => n + row.used.length, 0);
     const kept = rows.reduce((n, row) => n + (row.summaryKeptUsed ?? 0), 0);
     lines.push(`  ${'summary'.padEnd(22)} kept-used ${kept} (${percent(kept, used)} of used)`);
+    const onTop = (name: string, sum: Totals): string => {
+      const together = sum.summaryKept + sum.addedUsed;
+      return (
+        `  ${name.padEnd(22)} kept-used ${together} (${percent(together, sum.used)} of used): ` +
+        `adds ${sum.addedUsed} the summary lacked; names it lacked take ${sum.points === 0 ? 0 : Math.round(sum.addedChars / sum.points)} characters per compaction, of a list up to the 4,000-character budget`
+      );
+    };
+    lines.push(
+      onTop(
+        'summary + rules',
+        total(rows, (row) => row.rules),
+      ),
+    );
+    if (ran) {
+      lines.push(
+        onTop(
+          'summary + model 0.5',
+          total(answered, (row) => row.model?.['0.5']),
+        ),
+      );
+    }
   }
   return lines;
 }
@@ -612,6 +704,43 @@ async function main(): Promise<void> {
   }
 
   const root = option('sessions') ?? join(homedir(), '.claude', 'projects');
+  if (process.argv.includes('--rescore')) {
+    const saved = readFileSync(join(out, 'rows.jsonl'), 'utf8')
+      .split('\n')
+      .filter(Boolean)
+      .map((line) => JSON.parse(line) as PointRow);
+    const pointsBySession = new Map<string, Point[]>();
+    const again: PointRow[] = [];
+    let stale = 0;
+    for (const row of saved) {
+      const key = `${row.project}/${row.session}`;
+      if (!pointsBySession.has(key)) {
+        const source = readFileSync(join(root, row.project, `${row.session}.jsonl`), 'utf8');
+        pointsBySession.set(key, findPoints(parse(source)));
+      }
+      const scored = rescore(row, pointsBySession.get(key) ?? []);
+      if (!scored && row.kind === 'real') {
+        throw new Error(`no point matches a saved real row in ${key}`);
+      }
+      if (!scored) stale += 1;
+      again.push(scored ?? row);
+    }
+    let scanned: number | undefined;
+    try {
+      scanned = (
+        JSON.parse(readFileSync(join(out, 'meta.json'), 'utf8')) as { sessionsScanned?: number }
+      ).sessionsScanned;
+    } catch {
+      scanned = undefined;
+    }
+    writeFileSync(
+      join(out, 'rows.jsonl'),
+      again.map((row) => JSON.stringify(row)).join('\n') + '\n',
+    );
+    console.error(`rescored ${saved.length - stale} rows; ${stale} simulated rows kept as saved`);
+    finish(out, again, scanned, false);
+    return;
+  }
   const { ask, apiKey } = askerFor(process.argv.includes('--ask'), option('provider'), process.env);
   const wait = (ms: number) => sleep(ms, undefined, { ref: false });
 
