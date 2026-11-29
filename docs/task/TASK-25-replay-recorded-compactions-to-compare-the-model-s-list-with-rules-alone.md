@@ -34,7 +34,7 @@ Run on 2026-11-29 at commit 3a52325 (#58), `node eval/compaction-replay.ts --exc
 
 - 41 sessions scanned, 6 with a point: 9 real compactions and 41 simulated points.
 - Real compactions, of 722 names used afterwards: the rules-only list kept 23%, the model list 1%, the harness summary 29%; the summary plus the rules-only list would keep at most 42%, if the summarizer kept every listed name, for a list filling the 4,000-character budget.
-- Simulated points, of 2,012 used: rules-only 43%, model 2%.
+- Simulated points, of 2,015 used: rules-only 43%, model 2%.
 - The model listed about 8 names per real compaction and 6 per simulated point at 0.5, and nearly the same lists at 0.3 and 0.7.
 - SPEC-4 (0.3) records the results; the losses counts were regenerated after leaving out the harness's re-sent request rows.
 

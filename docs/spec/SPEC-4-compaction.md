@@ -86,7 +86,7 @@ Replay over recorded sessions, for each real compaction and for simulated ones a
 
 | | Real compactions (9) | Simulated points (41) |
 |---|---|---|
-| Names used after, present before | 722 | 2,012 |
+| Names used after, present before | 722 | 2,015 |
 | Rules-only list keeps | 23% (85% of the list unused) | 43% (83% unused) |
 | Model list (0.5) keeps | 1% (90% unused) | 2% (86% unused) |
 | Harness summary keeps | 29% | — |
