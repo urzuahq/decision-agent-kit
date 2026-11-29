@@ -7,11 +7,11 @@ so a check costs about a second and a fraction of a cent.
 The kit is built to work across harnesses and across decision models. One core holds the checks;
 each harness gets a thin adapter, and each model is a base address, a model name and a key.
 
-| Harness     | Status                                                                              |
-| ----------- | ----------------------------------------------------------------------------------- |
-| Claude Code | Works, as a plugin (function hooks, early access)                                   |
-| Codex       | Works, as a plugin (command hooks); shadow only, untested in an interactive session |
-| Others      | Any harness that can run a command when a turn ends                                 |
+| Harness     | Status                                                                         |
+| ----------- | ------------------------------------------------------------------------------ |
+| Claude Code | Works, as a plugin (function hooks, early access)                              |
+| Codex       | Works, as a plugin (command hooks); run live in shadow only, with `codex exec` |
+| Others      | Any harness that can run a command when a turn ends                            |
 
 | Decision model | Status                                            |
 | -------------- | ------------------------------------------------- |
@@ -143,8 +143,9 @@ with a `skipped` reason, and the reason is printed on standard error.
 Codex reports a shell command's output with no exit code, so a test or build run after the last edit
 has no outcome the kit can read. The decision model is asked whether the check's output shows a
 failure, and the verdict becomes `failing_check`, `verified`, or stays `unknown` when the answer is
-in between. The plugin has been installed from GitHub, and run with `codex exec`
-from a local install; an interactive session is untested.
+in between. The plugin has been installed from GitHub, and run in shadow with `codex exec`
+from a local install; an interactive session is untested. With `on`, findings are printed as a
+`systemMessage`; that is covered by tests (`tests/cli-hook.test.ts`) and has not been run live.
 
 Between events the turn's prompt and command output are kept in
 `<state directory>/turns/<session id>.jsonl`, readable by the owner only, and removed when the turn
