@@ -29,6 +29,7 @@ function deps(overrides: Partial<CompactionDeps> = {}, recorded: LedgerEntry[] =
   const all: CompactionDeps = {
     disabled: async () => false,
     previousSummary: async () => lastSummaryFingerprints(recorded),
+    knownSecrets: () => [],
     record: async (entry) => {
       recorded.push(entry);
     },
@@ -195,6 +196,21 @@ describe('compactionHook', () => {
     const entry = recorded[0] as LedgerEntry & { listed: { name: string }[] };
     expect(JSON.stringify(recorded)).not.toContain(key);
     expect(entry.listed.map((l) => l.name)).toContain('other_name_kept1');
+  });
+
+  it('scrubs a key the stop check already read, even one the redactor does not recognise', async () => {
+    const key = 'plainkey0123456789abcdefXYZ';
+    const run = async (known: string[]) => {
+      const { all, recorded, settle } = deps({ knownSecrets: () => known });
+      await compactionHook(config, all)(
+        { trigger: 'manual', messages: [msg('user', `use ${key} and src/kept/name_1.ts`)] },
+        async () => ({ messages: [msg('user', 'summary')] }),
+      );
+      await settle();
+      return JSON.stringify(recorded);
+    };
+    expect(await run([])).toContain(key);
+    expect(await run([key])).not.toContain(key);
   });
 
   it('never takes an empty message as the summary', async () => {
