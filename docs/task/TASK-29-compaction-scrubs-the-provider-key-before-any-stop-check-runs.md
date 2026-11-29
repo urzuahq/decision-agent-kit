@@ -39,7 +39,7 @@ TASK-26 (PR #61, not yet merged) makes compaction scrub the configured `apiKey` 
 - [ ] Keep the command's output and errors out of `deps.log` and the ledger.
 - [ ] Change the TASK-26 wiring test, which forbids key reads in compaction, to allow the chosen provider's variable and command, and to forbid `http` and any other provider's variable.
 - [ ] Add a test for each acceptance check, each failing before the change.
-- [ ] Update SPEC-4 and the README: compaction may read the key to remove it, and sends nothing.
+- [ ] Update SPEC-4 and the README, which since TASK-26 say compaction reads no key: compaction resolves the key only to remove it from the list, and never sends it or hands it to anything; with the stop check `shadow` or `on`, it may run `apiKeyCommand` in the background, once per process.
 
 ## Evidence
 
