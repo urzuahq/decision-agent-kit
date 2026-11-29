@@ -312,6 +312,7 @@ export async function replayPoint(
   ask: Asker | undefined,
   wait: (ms: number) => Promise<unknown>,
   secrets: readonly string[] = [],
+  budgetChars: number = DEFAULT_COMPACTION_OPTIONS.budgetChars,
 ): Promise<PointRow> {
   const { used, refetched } = usedAfter(point.beforeNames, point.after, point.heldNames);
   const usedSet = new Set(used);
@@ -330,7 +331,7 @@ export async function replayPoint(
     undefined,
     0,
     wait,
-    DEFAULT_COMPACTION_OPTIONS,
+    { ...DEFAULT_COMPACTION_OPTIONS, budgetChars },
     secrets,
   );
 
@@ -423,10 +424,11 @@ export async function replaySession(
   ask: Asker | undefined,
   wait: (ms: number) => Promise<unknown>,
   secrets: readonly string[] = [],
+  budgetChars: number = DEFAULT_COMPACTION_OPTIONS.budgetChars,
 ): Promise<PointRow[]> {
   const out: PointRow[] = [];
   for (const point of findPoints(rows)) {
-    out.push(await replayPoint(point, context, ask, wait, secrets));
+    out.push(await replayPoint(point, context, ask, wait, secrets, budgetChars));
   }
   return out;
 }
@@ -534,7 +536,7 @@ function totalsBlock(
       const together = sum.summaryKept + sum.addedUsed;
       return (
         `  ${name.padEnd(22)} kept-used ${together} (${percent(together, sum.used)} of used): ` +
-        `adds ${sum.addedUsed} the summary lacked; names it lacked take ${sum.points === 0 ? 0 : Math.round(sum.addedChars / sum.points)} characters per compaction, of a list up to the 4,000-character budget`
+        `adds ${sum.addedUsed} the summary lacked; names it lacked take ${sum.points === 0 ? 0 : Math.round(sum.addedChars / sum.points)} characters per compaction, of a list cut to the budget`
       );
     };
     lines.push(
@@ -755,6 +757,7 @@ async function main(): Promise<void> {
         ask,
         wait,
         apiKey === '' ? [] : [apiKey],
+        Number(option('budget') ?? DEFAULT_COMPACTION_OPTIONS.budgetChars),
       )),
     );
   }

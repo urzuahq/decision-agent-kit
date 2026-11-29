@@ -1,0 +1,10 @@
+2026-11-29, at commit a665a7d with --budget added: `node eval/compaction-replay.ts --exclude scratchpad --budget <characters>`, rules only; nothing was sent. Sessions from all of the maintainer's Claude Code projects on the development machine, main conversation only, leaving out sessions run in throwaway scratch directories. Counts only. The 'on top of the summary' line assumes the summarizer keeps every listed name, so it is an upper bound.
+
+Real compactions (9), names used afterwards: 727; harness summary alone keeps 212 (29%).
+
+| List budget (characters) | Names listed per compaction | List alone keeps | Listed names never used | Summary + list keeps, at most |
+|---|---|---|---|---|
+| 4000 | 122 | 23% | 85% | 42% |
+| 3000 | 90 | 19% | 83% | 39% |
+| 2000 | 56 | 14% | 80% | 36% |
+| 1000 | 24 | 8% | 72% | 32% |

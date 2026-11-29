@@ -17,11 +17,11 @@ At 9 real compactions, of the 722 names the agent used afterwards:
 - the rules-only list held 23%, and the model's list 1%;
 - the summary and the rules-only list together hold at most 42%, if the summarizer keeps every listed name.
 
-That list fills SPEC-4's 4,000-character budget, about 122 names per compaction. Asking for a line on each would add roughly half again to a 16,000-character summary. Replayed over the same 9 compactions with a smaller budget, names only, the upper bound is 39% at 3,000 characters (about 90 names), 36% at 2,000 (about 56) and 32% at 1,000 (about 24).
+That list fills SPEC-4's 4,000-character budget, about 122 names per compaction. Asking for a line on each, at an estimated 60 characters a line, would add about 7,000 characters to a 16,000-character summary. Replayed over the same 9 compactions with a smaller list, names only, the upper bound is 39% at 3,000 characters (about 90 names), 36% at 2,000 (about 56) and 32% at 1,000 (about 24); at 2,000 characters, 80% of the listed names go unused (`docs/evidence/ADR-12/list-budget-replay.txt`).
 
 The model said yes to almost no candidate, so it adds nothing over rules, and SPEC-4 already says `on` then uses rules only. The 42% is an upper bound. Whether a summarizer told to keep the listed names actually keeps them, and what the longer instructions do to the summary, cannot be measured from recorded sessions. Only live compactions can show it.
 
-Claude Code's plugin `session.compact` event carries the summarizer's `instructions` and lets a hook pass on a changed copy (`next({ ...e, instructions })`; `SessionCompactInput` in the plugin types Claude Code writes to `.claude-plugin/types/claude-code/index.d.ts`), separately from the messages being summarized. No live session has yet confirmed that a person's own `/compact` text survives when a hook adds to it.
+Claude Code's plugin `session.compact` event carries the summarizer's `instructions` and lets a hook pass on a changed copy (`next({ ...e, instructions })`; `SessionCompactInput` in the plugin types Claude Code generates locally at `.claude-plugin/types/claude-code/index.d.ts`, which are not committed), separately from the messages being summarized. No live session has yet confirmed that a person's own `/compact` text survives when a hook adds to it.
 
 The 9 recorded summaries are 12,642 to 24,737 characters long, with a median of 15,998 (`docs/evidence/TASK-8/native-compaction-losses.txt`).
 
@@ -29,7 +29,7 @@ The 9 recorded summaries are 12,642 to 24,737 characters long, with a median of 
 
 | Option | Pros | Cons |
 |---|---|---|
-| Stay in shadow | Nothing changes for anyone | The 42% upper bound is never tested |
+| Stay in shadow | Nothing changes for anyone | The upper bound is never tested |
 | Rules-only `on` for everyone | Largest sample | Unmeasured effect on every user's summaries |
 | Rules-only `on` as an opt-in trial in the maintainer's sessions, alternating with shadow | Tests the one variant with a gain, against a same-period baseline, with nothing sent to a decision provider | Small sample, one person's work, twice as long to collect |
 | Park compaction, as trimming was (MILE-7) | No further cost | Leaves the measured gap unaddressed |
@@ -79,7 +79,7 @@ The trial fails when a stop criterion is met, or when it ends at the 10th `on` c
 - The replay favours `on`: names written into a summary can prompt the agent to use them, as the TASK-25 report already notes for the summary itself.
 - A secret the redactor does not recognise can be listed and kept word for word in the summary (ADR-5). The summary stays in the harness's own context, where the secret already was.
 - `on` must not be built before this record is Accepted. The record check does not enforce `Depends-on: ADR-12`, so the domain's plan does.
-- Known risk, measured only by the size criteria and the maintainer's labels: a list of up to 2,000 characters, most of it unused, may crowd decisions and open threads out of the summary, or dilute a person's own `/compact` focus.
+- Known risk, measured only by the size criteria and the maintainer's labels: a list of up to 2,000 characters, 80% of it unused in the replay, may crowd decisions and open threads out of the summary, or dilute a person's own `/compact` focus.
 - Making `on` the default, or extending it beyond the maintainer's sessions, needs a later record that cites the trial's results.
 
 > **Revision log**
