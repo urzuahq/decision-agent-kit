@@ -185,7 +185,7 @@ type CompactOutput = {
 export type CompactionDeps = {
   disabled: () => Promise<boolean>;
   previousSummary: () => Promise<readonly string[]>;
-  /** Keys already read for another check; compaction never reads one itself. */
+  /** The configured key and keys already read for another check; compaction never reads one itself. */
   knownSecrets: () => readonly string[];
   record: (entry: LedgerEntry) => Promise<void>;
   log: (text: string) => void;
@@ -311,7 +311,10 @@ export const register: Register = (on, options) => {
       {
         disabled: async () => isDisabledFor(await $.session.cwd(), config.disabledPaths),
         previousSummary: async () => lastSummaryFingerprints(await entries($)),
-        knownSecrets: () => [...cachedKeys.values()],
+        knownSecrets: () => [
+          ...(config.apiKey === undefined ? [] : [config.apiKey]),
+          ...cachedKeys.values(),
+        ],
         record: (entry) => record($, entry),
         log: (line) => $.ui.log(line),
         background: (work) => {

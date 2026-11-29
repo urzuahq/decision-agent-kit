@@ -248,13 +248,13 @@ describe('compactionHook', () => {
 });
 
 describe('session.compact wiring', () => {
-  it('records a compaction without a key lookup, a command or a request', async () => {
+  async function compactWith(options: Record<string, unknown>, text: string) {
     const handlers = new Map<string, (...args: never[]) => unknown>();
     register(
       ((event: string, handler: (...args: never[]) => unknown) => {
         handlers.set(event, handler);
       }) as never,
-      {},
+      options as never,
     );
     const files = new Map<string, string>();
     const forbidden = (what: string) => () => {
@@ -282,14 +282,29 @@ describe('session.compact wiring', () => {
     const result = { messages: [msg('user', 'Summary of src/asked/about.ts')] };
     const out = await handler(
       $,
-      { trigger: 'manual', messages: [msg('user', 'fix src/asked/about.ts', 'h1')] },
+      { trigger: 'manual', messages: [msg('user', text, 'h1')] },
       async () => result,
     );
     expect(out).toBe(result);
     await vi.waitFor(() => expect(files.size).toBe(1));
     const [written] = [...files.values()];
+    return written ?? '';
+  }
+
+  it('records a compaction without a key lookup, a command or a request', async () => {
+    const written = await compactWith({}, 'fix src/asked/about.ts');
     expect(written).toContain('"feature":"compaction"');
     expect(written).toContain('"summaryChars":');
+  });
+
+  it('scrubs the configured key when no check has read one', async () => {
+    const key = 'Fw7_qL2mZx9Rtb4Vn8Hc';
+    const written = await compactWith(
+      { apiKey: key, stopCheck: 'off' },
+      `fix src/asked/about.ts with ${key}`,
+    );
+    expect(written).toContain('src/asked/about.ts');
+    expect(written).not.toContain(key);
   });
 });
 
