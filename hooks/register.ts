@@ -112,41 +112,60 @@ export async function resolveKey(
 const variableKeys = new Map<string, Promise<string | undefined>>();
 const commandKeys = new Map<string, Promise<string | undefined>>();
 
-function cachedLookup(
+/**
+ * Shares one lookup per provider. A caller that retries starts a fresh lookup
+ * after a failure; one that does not reuses the failure for the process.
+ */
+async function cachedLookup(
   cache: Map<string, Promise<string | undefined>>,
   id: string,
   lookup: () => Promise<string | undefined>,
+  retryFailure: boolean,
 ): Promise<string | undefined> {
-  let pending = cache.get(id);
-  if (!pending) {
-    pending = lookup().then(
+  const start = (): Promise<string | undefined> => {
+    const pending = lookup().then(
       (key) => key || undefined,
       () => undefined,
     );
     cache.set(id, pending);
-  }
-  return pending;
+    return pending;
+  };
+  const pending = cache.get(id);
+  if (!pending) return start();
+  const key = await pending;
+  if (key || !retryFailure) return key;
+  const current = cache.get(id);
+  return current && current !== pending ? current : start();
 }
 
-/** Never throws; the command runs only when allowed, and each lookup runs once per process. */
+/** Never throws; the command runs only when allowed. */
 async function lookupKey(
   $: EngineInterface,
   config: Config,
   allowCommand: boolean,
+  retryFailure: boolean,
 ): Promise<string | undefined> {
   const id = config.provider.id;
-  const found = await cachedLookup(variableKeys, id, () =>
-    resolveKey(config, (name) => readKeyVariable($, name)),
+  const found = await cachedLookup(
+    variableKeys,
+    id,
+    () => resolveKey(config, (name) => readKeyVariable($, name)),
+    retryFailure,
   );
   if (found || !allowCommand || config.apiKeyCommand.length === 0) return found;
-  return cachedLookup(commandKeys, id, async () => {
-    const ran = await $.process.run(config.apiKeyCommand, { timeoutMs: 10_000 });
-    return ran.exitCode === 0 ? ran.stdout.trim() : undefined;
-  });
+  return cachedLookup(
+    commandKeys,
+    id,
+    async () => {
+      const ran = await $.process.run(config.apiKeyCommand, { timeoutMs: 10_000 });
+      return ran.exitCode === 0 ? ran.stdout.trim() : undefined;
+    },
+    retryFailure,
+  );
 }
 
 async function apiKey($: EngineInterface, config: Config): Promise<string> {
-  const key = await lookupKey($, config, true);
+  const key = await lookupKey($, config, true, true);
   if (!key) {
     throw new Error(
       `no ${config.provider.name} API key: set apiKey, ${config.provider.keyVariable} or apiKeyCommand`,
@@ -339,7 +358,7 @@ export const register: Register = (on, options) => {
         disabled: async () => isDisabledFor(await $.session.cwd(), config.disabledPaths),
         previousSummary: async () => lastSummaryFingerprints(await entries($)),
         knownSecrets: async () => {
-          const key = await lookupKey($, config, config.stopCheck !== 'off');
+          const key = await lookupKey($, config, config.stopCheck !== 'off', false);
           return [...new Set([config.apiKey, key].filter((k): k is string => k !== undefined))];
         },
         record: (entry) => record($, entry),

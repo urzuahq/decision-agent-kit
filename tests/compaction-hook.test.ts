@@ -321,7 +321,7 @@ describe('session.compact wiring', () => {
     const ledger = () => [...files.values()].join('');
     const recorded = (count: number) =>
       vi.waitFor(() => expect(ledger().split('\n').filter(Boolean)).toHaveLength(count));
-    return { compact, ledger, recorded, logs, runs };
+    return { compact, ledger, recorded, logs, runs, $, handlers };
   }
 
   async function compactWith(options: Record<string, unknown>, text: string) {
@@ -363,9 +363,9 @@ describe('session.compact wiring', () => {
       }));
       await s.compact(`fix src/asked/about.ts with ${KEY}`);
       await s.recorded(1);
-      expect(s.runs).toEqual([{ argv: ['print-key', '--raw'], timeoutMs: 10_000 }]);
       expect(s.ledger()).toContain('src/asked/about.ts');
       expect(s.ledger()).not.toContain(KEY);
+      expect(s.runs).toEqual([{ argv: ['print-key', '--raw'], timeoutMs: 10_000 }]);
     }
   });
 
@@ -378,6 +378,69 @@ describe('session.compact wiring', () => {
     await s.recorded(1);
     expect(s.runs).toHaveLength(0);
     expect(s.ledger()).not.toContain(KEY);
+  });
+
+  it('keeps a key from the command, present in the messages, out of the ledger and the log', async () => {
+    const s = await setup({ apiKeyCommand: 'print-key' }, {}, async () => ({
+      exitCode: 0,
+      stdout: KEY,
+      stderr: '',
+    }));
+    await s.compact(`the tool printed ${KEY} next to src/asked/about.ts`);
+    await s.recorded(1);
+    expect(s.ledger()).not.toContain(KEY);
+    expect(s.logs.join('\n')).not.toContain(KEY);
+  });
+
+  it('lets the stop check retry after a failed command, and keeps a key it found', async () => {
+    let unlocked = false;
+    const s = await setup({ apiKeyCommand: 'print-key', timeoutMs: 999_999 }, {}, async () =>
+      unlocked
+        ? { exitCode: 0, stdout: KEY, stderr: '' }
+        : { exitCode: 1, stdout: '', stderr: 'locked' },
+    );
+    const fetched: string[] = [];
+    Object.assign(s.$, {
+      http: {
+        fetch: async (_url: string, init: { headers?: Record<string, string> }) => {
+          fetched.push(JSON.stringify(init.headers ?? {}));
+          throw new Error('offline');
+        },
+      },
+      clock: {
+        sleep: (ms: number) => (ms === 999_999 ? new Promise(() => undefined) : Promise.resolve()),
+      },
+      session: {
+        id: async () => 'sess',
+        cwd: async () => '/work',
+        messages: async () => [
+          {
+            role: 'assistant',
+            text: '',
+            toolUses: [{ tool_use_id: 't1', tool: 'Edit', input: { file_path: 'a.ts' } }],
+          },
+          {
+            role: 'user',
+            text: '',
+            toolUses: [],
+            toolResults: [{ tool_use_id: 't1', text: 'ok', isError: false }],
+          },
+        ],
+      },
+    });
+    const stop = s.handlers.get('turn.complete') as (...args: unknown[]) => Promise<unknown>;
+    const turn = (turnId: string) =>
+      stop(s.$, { turnId, reason: 'answer', answer: 'Done.' }, async () => ({ text: 'Done.' }));
+    await turn('1');
+    expect(s.runs).toHaveLength(1);
+    expect(fetched).toHaveLength(0);
+    unlocked = true;
+    await turn('2');
+    expect(s.runs).toHaveLength(2);
+    expect(fetched.length).toBeGreaterThan(0);
+    await turn('3');
+    expect(s.runs).toHaveLength(2);
+    expect(s.logs.join('\n')).not.toContain(KEY);
   });
 
   it('records without waiting for a failed or timed-out command, and does not retry it', async () => {
