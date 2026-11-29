@@ -1,6 +1,6 @@
 ---
 Stable-Id: 01M8M1QMVVS5HP1A5CRQG6JCAM
-Status: Open
+Status: Done
 Kind: bug
 Severity: medium
 Milestone: MILE-16
@@ -16,11 +16,11 @@ A provider key of 8 characters or more that appears in a conversation is replace
 
 ## Acceptance checks
 
-- With the key in the provider's environment variable and no stop check run yet, a compaction whose messages contain the key records an entry that does not contain it.
-- With the key from `apiKeyCommand` and the stop check `shadow` or `on`, but not yet run, the same holds.
-- With the stop check `off` and the key in the provider's variable, the same holds.
-- A failed or timed-out `apiKeyCommand` still records the entry, the compaction's result is returned without waiting for the command, and a failure is not retried in the same process.
-- Resolving the key sends nothing off the machine, and neither the ledger nor any log line contains a synthetic test key, including on a failed command.
+- With the key in the provider's environment variable and no stop check run yet, a compaction whose messages contain the key records an entry that does not contain it — evidence: test:tests/compaction-hook.test.ts
+- With the key from `apiKeyCommand` and the stop check `shadow` or `on`, but not yet run, the same holds — evidence: test:tests/compaction-hook.test.ts
+- With the stop check `off` and the key in the provider's variable, the same holds — evidence: test:tests/compaction-hook.test.ts
+- A failed or timed-out `apiKeyCommand` still records the entry, the compaction's result is returned without waiting for the command, and a failure is not retried in the same process — evidence: test:tests/compaction-hook.test.ts
+- Resolving the key sends nothing off the machine, and neither the ledger nor any log line contains a synthetic test key, including on a failed command — evidence: test:tests/compaction-hook.test.ts
 
 ## Context
 
@@ -42,6 +42,8 @@ Before TASK-29, TASK-26 (#61) made compaction scrub the configured `apiKey` and 
 - [x] Update SPEC-4 and the README, which since TASK-26 say compaction reads no key: compaction resolves the key only to remove it from the list, and never sends it or hands it to anything; with the stop check `shadow` or `on`, it may run `apiKeyCommand` in the background, once per process.
 
 ## Evidence
+
+Status set to Done by the maintainer's page decision 426 (2026-11-29).
 
 Merged in #68 (ef94c1f) on 2026-11-29, by central for the maintainer.
 
