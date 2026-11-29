@@ -5,9 +5,11 @@ import type { Message } from '../src/core/transcript.ts';
 import {
   buildCompactionList,
   collectCandidates,
+  compactionBlock,
   DEFAULT_COMPACTION_OPTIONS,
   shadowCompaction,
   withinBudget,
+  withList,
 } from '../src/features/compaction/compaction.ts';
 
 let nextId = 0;
@@ -208,14 +210,14 @@ describe('buildCompactionList', () => {
     expect(built.listed.every((e) => e.protected)).toBe(true);
   });
 
-  it('never exceeds the default 4,000 character budget', () => {
+  it('never exceeds the default 2,000 character budget', () => {
     const results = Array.from(
       { length: 300 },
       (_v, i) => `a_fairly_long_name_${String(i).padStart(4, '0')}`,
     );
     const messages = [user('go'), ...results.flatMap((name) => call('Bash', {}, name))];
     const built = buildCompactionList(messages);
-    expect(built.listed.map((e) => e.name).join('\n').length).toBeLessThanOrEqual(4000);
+    expect(built.listed.map((e) => e.name).join('\n').length).toBeLessThanOrEqual(2000);
     expect(built.listed[0]?.name).toBe('a_fairly_long_name_0299');
   });
 
@@ -303,5 +305,26 @@ describe('shadowCompaction', () => {
     });
     expect(entry.inSummary).toBe(1);
     expect(entry).not.toHaveProperty('tokensBefore');
+  });
+});
+
+describe('the list given to the summarizer', () => {
+  const block = compactionBlock([{ name: 'src/a/one.ts' }, { name: 'two_names_here' }]);
+
+  it('is one heading line, then one name per line', () => {
+    expect(block).toBe(
+      'Keep each of these strings exactly as written somewhere in the summary:\nsrc/a/one.ts\ntwo_names_here',
+    );
+  });
+
+  it("follows the person's text, unchanged, after a blank line", () => {
+    expect(withList(' keep the plan \n', block)).toBe(` keep the plan \n\n\n${block}`);
+    expect(withList(undefined, block)).toBe(block);
+    expect(withList(' \n\t', block)).toBe(block);
+  });
+
+  it('counts the newlines between names and not the heading line against the budget', () => {
+    const names = ['a'.repeat(999), 'b'.repeat(1000), 'c'];
+    expect(withinBudget(names, DEFAULT_COMPACTION_OPTIONS.budgetChars)).toEqual(names.slice(0, 2));
   });
 });

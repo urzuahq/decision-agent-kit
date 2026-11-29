@@ -13,7 +13,7 @@ export type CompactionOptions = {
 };
 
 export const DEFAULT_COMPACTION_OPTIONS: CompactionOptions = {
-  budgetChars: 4000,
+  budgetChars: 2000,
   contextChars: 200,
 };
 
@@ -201,10 +201,23 @@ export type ShadowInput = {
   tokensBefore?: number;
   tokensAfter?: number;
   options?: CompactionOptions;
+  built?: CompactionList;
   /** Strings, such as the provider key, that no name may contain or be part of. */
   secrets?: readonly string[];
   now?: () => number;
 };
+
+const LIST_HEADING = 'Keep each of these strings exactly as written somewhere in the summary:';
+
+export function compactionBlock(listed: readonly Listed[]): string {
+  return [LIST_HEADING, ...listed.map((entry) => entry.name)].join('\n');
+}
+
+export function withList(instructions: string | undefined, block: string): string {
+  return instructions === undefined || instructions.trim() === ''
+    ? block
+    : `${instructions}\n\n${block}`;
+}
 
 const NAME_CHAR = /[A-Za-z0-9_./-]/;
 
@@ -227,7 +240,7 @@ function appears(text: string, name: string): boolean {
 export function shadowCompaction(input: ShadowInput): LedgerEntry {
   const now = input.now ?? Date.now;
   const started = now();
-  const built = buildCompactionList(input.messages, input.options, input.secrets);
+  const built = input.built ?? buildCompactionList(input.messages, input.options, input.secrets);
   const summary = input.summaryMessages.map((message) => message.text).join('\n');
   const summaryChars = input.summaryMessages.reduce((sum, message) => sum + message.text.length, 0);
   const inSummary = built.listed.filter((entry) => appears(summary, entry.name)).length;

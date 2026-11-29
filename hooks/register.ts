@@ -7,7 +7,25 @@ import {
   DEFAULT_STOP_CHECK_OPTIONS,
   type StopCheckOptions,
 } from '../src/features/stop-check/check.ts';
-import { shadowCompaction, type CompactMessage } from '../src/features/compaction/compaction.ts';
+import {
+  buildCompactionList,
+  compactionBlock,
+  shadowCompaction,
+  withList,
+  type CompactionList,
+  type CompactMessage,
+} from '../src/features/compaction/compaction.ts';
+import {
+  formatTrialLine,
+  isLabelled,
+  lastApplied,
+  parseSlot,
+  parseTrial,
+  trialSummary,
+  type Fallback,
+  type Slot,
+  type TrialLine,
+} from '../src/features/compaction/trial.ts';
 import {
   checkedEntries,
   findingsNote,
@@ -23,7 +41,7 @@ import {
 
 type Config = {
   stopCheck: Mode;
-  compaction: 'off' | 'shadow';
+  compaction: 'off' | 'shadow' | 'on';
   stopCheckOptions: StopCheckOptions;
   provider: Provider;
   apiKey: string | undefined;
@@ -52,7 +70,7 @@ export function resolveConfig(options: PluginOptions): Config {
   const provider = resolveProvider(text(options, 'provider'));
   return {
     stopCheck: mode(options, 'stopCheck'),
-    compaction: text(options, 'compaction') === 'off' ? 'off' : 'shadow',
+    compaction: mode(options, 'compaction'),
     stopCheckOptions: {
       claimThreshold: number(options, 'claimThreshold', DEFAULT_STOP_CHECK_OPTIONS.claimThreshold),
       unfinishedThreshold: number(
@@ -213,6 +231,47 @@ async function record($: EngineInterface, entry: LedgerEntry): Promise<void> {
   });
 }
 
+async function kitPath($: EngineInterface, file: string): Promise<string> {
+  const home = (await $.env.get('HOME')) ?? '';
+  return `${home}/.claude/decision-agent-kit/${file}`;
+}
+
+async function readTrial($: EngineInterface): Promise<TrialLine[]> {
+  const path = await kitPath($, 'compaction-trial.jsonl');
+  return parseTrial((await $.fs.exists(path)) ? await $.fs.read(path) : '');
+}
+
+async function appendTrial($: EngineInterface, line: TrialLine): Promise<void> {
+  const path = await kitPath($, 'compaction-trial.jsonl');
+  await serially(path, async () => {
+    const existing = (await $.fs.exists(path)) ? await $.fs.read(path) : '';
+    await $.fs.write(path, `${existing}${formatTrialLine(line)}`);
+  });
+}
+
+async function takeSlot($: EngineInterface): Promise<Slot> {
+  try {
+    const path = await kitPath($, 'compaction-trial.json');
+    return await serially(path, async () => {
+      let taken: Slot = 'on';
+      try {
+        taken = parseSlot((await $.fs.exists(path)) ? await $.fs.read(path) : undefined);
+      } catch {
+        taken = 'on';
+      }
+      try {
+        await $.fs.write(path, JSON.stringify({ next: taken === 'on' ? 'shadow' : 'on' }));
+      } catch {
+        $.ui.log('compaction trial failed: slot');
+        return 'on';
+      }
+      return taken;
+    });
+  } catch {
+    return 'on';
+  }
+}
+
 async function entries($: EngineInterface): Promise<LedgerEntry[]> {
   return parseLedger(await readLedger($));
 }
@@ -224,6 +283,7 @@ function ledgerSettings(config: Config): { mode: Mode; provider: string; model: 
 type CompactInput = {
   trigger: string;
   agentId?: string;
+  instructions?: string;
   messages: readonly (CompactMessage & { handle?: string })[];
 };
 type CompactOutput = {
@@ -241,7 +301,14 @@ export type CompactionDeps = {
   record: (entry: LedgerEntry) => Promise<void>;
   log: (text: string) => void;
   background: (work: () => Promise<void>) => void;
+  /** Reads the machine's slot and writes the other one back; never throws. */
+  takeSlot: () => Promise<Slot>;
+  trial: (line: DistributiveOmit<TrialLine, 'session'>) => Promise<void>;
+  now: () => number;
+  sleep: (ms: number) => Promise<void>;
 };
+
+type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
 
 /** A short fingerprint of a summary message, so the next compaction can leave it out. */
 export function fingerprint(text: string): string {
@@ -265,9 +332,27 @@ export function lastSummaryFingerprints(entries: readonly LedgerEntry[]): string
   return [];
 }
 
+const TRIAL_LIMIT_MS = 1000;
+
+type Prepared = { since: CompactInput['messages']; built: CompactionList };
+
+function summaryOf(e: CompactInput, out: NonNullable<CompactOutput['messages']>) {
+  const inputHandles = new Set(e.messages.flatMap((m) => (m.handle ? [m.handle] : [])));
+  return out.filter((m) => m.text.trim() !== '' && !(m.handle && inputHandles.has(m.handle)));
+}
+
+async function prepare(deps: CompactionDeps, e: CompactInput): Promise<Prepared> {
+  const [secrets, fingerprints] = await Promise.all([deps.knownSecrets(), deps.previousSummary()]);
+  const previous = new Set(fingerprints);
+  const since = e.messages.filter(
+    (m) => !(m.role === 'user' && m.text.trim() !== '' && previous.has(fingerprint(m.text))),
+  );
+  return { since, built: buildCompactionList(since, undefined, secrets) };
+}
+
 /**
  * Shadow only: the compaction's result is returned as received, and the list
- * is worked out after it, off the compaction's path.
+ * is worked out after it, off the compaction's path. On runs ADR-12's trial.
  */
 export async function onCompact<E extends CompactInput, R extends CompactOutput>(
   config: Pick<Config, 'compaction'>,
@@ -275,6 +360,7 @@ export async function onCompact<E extends CompactInput, R extends CompactOutput>
   e: E,
   next: (e: E) => Promise<R>,
 ): Promise<R> {
+  if (config.compaction === 'on') return trialCompact(deps, e, next);
   const result = await next(e);
   const out = result.messages;
   if (
@@ -285,10 +371,7 @@ export async function onCompact<E extends CompactInput, R extends CompactOutput>
   ) {
     return result;
   }
-  const inputHandles = new Set(e.messages.flatMap((m) => (m.handle ? [m.handle] : [])));
-  const summaryMessages = out.filter(
-    (m) => m.text.trim() !== '' && !(m.handle && inputHandles.has(m.handle)),
-  );
+  const summaryMessages = summaryOf(e, out);
   deps.background(async () => {
     try {
       if (await deps.disabled()) return;
@@ -310,10 +393,141 @@ export async function onCompact<E extends CompactInput, R extends CompactOutput>
         leftOut: e.messages.length - since.length,
         summaryFingerprints: summaryMessages.map((m) => fingerprint(m.text)),
       });
-    } catch (error) {
-      deps.log(
-        `compaction shadow skipped: ${error instanceof Error ? error.message : String(error)}`,
-      );
+    } catch {
+      deps.log('compaction shadow skipped: error');
+    }
+  });
+  return result;
+}
+
+async function trialCompact<E extends CompactInput, R extends CompactOutput>(
+  deps: CompactionDeps,
+  e: E,
+  next: (e: E) => Promise<R>,
+): Promise<R> {
+  if (e.trigger === 'precompute' || e.agentId !== undefined) return next(e);
+  const disabled = await deps.disabled().catch(() => true);
+  if (disabled) return next(e);
+  const slot = await deps.takeSlot().catch((): Slot => 'on');
+  const given = e.instructions !== undefined && e.instructions.trim() !== '';
+  let preparing: Promise<Prepared> | undefined;
+  let fallback: Fallback | undefined;
+  let block: string | undefined;
+  let ms = 0;
+  let sent = e;
+  if (slot === 'on') {
+    try {
+      const started = deps.now();
+      const pending = prepare(deps, e);
+      preparing = pending;
+      pending.catch(() => undefined);
+      const outcome = await Promise.race([
+        pending.then(
+          (prepared) => prepared,
+          () => 'error' as const,
+        ),
+        (async () => deps.sleep(TRIAL_LIMIT_MS))().then(
+          () => 'slow' as const,
+          () => new Promise<never>(() => undefined),
+        ),
+      ]);
+      ms = deps.now() - started;
+      if (outcome === 'error' || outcome === 'slow') fallback = outcome;
+      else if (ms > TRIAL_LIMIT_MS) fallback = 'slow';
+      else if (outcome.built.listed.length === 0) fallback = 'empty';
+      else {
+        block = compactionBlock(outcome.built.listed);
+        sent = { ...e, instructions: withList(e.instructions, block) };
+      }
+    } catch {
+      fallback = 'error';
+      block = undefined;
+      sent = e;
+    }
+    if (fallback === 'error' || fallback === 'slow')
+      deps.log(`compaction on fell back: ${fallback}`);
+  }
+
+  let result: R;
+  try {
+    result = await next(sent);
+  } catch (error) {
+    if (slot === 'on') {
+      deps.background(async () => {
+        try {
+          await deps.trial({
+            kind: 'failed',
+            at: new Date().toISOString(),
+            trigger: e.trigger,
+            slot: 'on',
+          });
+        } catch {
+          deps.log('compaction trial skipped: error');
+        }
+      });
+    }
+    throw error;
+  }
+  const out = result.messages;
+  if (result.skip !== undefined || !out) return result;
+  const summaryMessages = summaryOf(e, out);
+  if (summaryMessages.length === 0) return result;
+
+  deps.background(async () => {
+    try {
+      let prepared: Prepared | undefined;
+      if (preparing) {
+        prepared = await preparing.catch(() => undefined);
+      } else {
+        const started = deps.now();
+        prepared = await prepare(deps, e);
+        ms = deps.now() - started;
+      }
+      const since = prepared?.since ?? e.messages;
+      const built = prepared?.built ?? { listed: [], candidates: [] };
+      const scored = shadowCompaction({
+        trigger: e.trigger,
+        messages: since,
+        summaryMessages,
+        tokensBefore: result.tokensBefore,
+        tokensAfter: result.tokensAfter,
+        built,
+      });
+      const entry = {
+        ...scored,
+        mode: 'on',
+        ms,
+        slot,
+        applied: block ? ('on' as const) : ('shadow' as const),
+        ...(fallback ? { fallback } : {}),
+        instructionsGiven: given,
+        ...(block
+          ? { instructionsIntact: sent.instructions === withList(e.instructions, block) }
+          : {}),
+        listChars: built.listed.length > 0 ? compactionBlock(built.listed).length : 0,
+        summaryMessages: summaryMessages.length,
+        leftOut: e.messages.length - since.length,
+        summaryFingerprints: summaryMessages.map((m) => fingerprint(m.text)),
+      };
+      await deps.record(entry);
+      await deps.trial({
+        kind: 'entry',
+        at: entry.at,
+        trigger: e.trigger,
+        slot,
+        applied: entry.applied,
+        ...(fallback ? { fallback } : {}),
+        instructionsGiven: given,
+        ...(entry.instructionsIntact === undefined
+          ? {}
+          : { instructionsIntact: entry.instructionsIntact }),
+        listedCount: built.listed.length,
+        inSummary: scored.inSummary as number,
+        summaryChars: scored.summaryChars as number,
+        listChars: entry.listChars,
+      });
+    } catch {
+      deps.log('compaction on skipped: error');
     }
   });
   return result;
@@ -326,7 +540,7 @@ export const register: Register = (on, options) => {
     await $.command.register({
       name: 'decisions',
       description: 'Show what the decision checks decided this session, or label the last one',
-      argumentHint: '[good|bad]',
+      argumentHint: '[good|bad|bad compaction]',
     });
     return next(e);
   });
@@ -334,7 +548,20 @@ export const register: Register = (on, options) => {
   on('command.run', { command: 'decisions' }, async ($, e) => {
     const all = await entries($);
     const last = checkedEntries(all).at(-1);
-    const label = e.args.trim();
+    const label = e.args.trim().split(/\s+/).join(' ');
+    if (label === 'bad compaction') {
+      if (config.compaction !== 'on')
+        return { text: 'No compaction to label: compaction is not on.' };
+      const session = await $.session.id();
+      const trial = await readTrial($);
+      const target = lastApplied(trial, session);
+      if (!target) return { text: 'No compaction to label in this session.' };
+      if (isLabelled(trial, session, target.at)) {
+        return { text: `The compaction at ${target.at} is already labelled bad.` };
+      }
+      await appendTrial($, { kind: 'label', label: 'bad', session, at: target.at });
+      return { text: `Labelled the compaction at ${target.at} bad.` };
+    }
     if (label === 'good' || label === 'bad') {
       if (!last) return { text: 'Nothing to label yet.' };
       await record($, {
@@ -350,6 +577,7 @@ export const register: Register = (on, options) => {
       providerName: config.provider.name,
       model: config.model,
     });
+    if (config.compaction === 'on') lines.push(...trialSummary(await readTrial($), Date.now()));
     if (isDisabledFor(await $.session.cwd(), config.disabledPaths)) {
       lines.push('Checks are disabled for this directory.');
     }
@@ -373,6 +601,11 @@ export const register: Register = (on, options) => {
             await serially(`compaction:${await $.session.id()}`, work);
           })().catch(() => undefined);
         },
+        takeSlot: () => takeSlot($),
+        trial: async (line) =>
+          appendTrial($, { ...line, session: await $.session.id() } as TrialLine),
+        now: () => Date.now(),
+        sleep: (ms) => $.clock.sleep(ms),
       },
       e,
       next,
