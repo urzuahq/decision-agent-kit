@@ -2,7 +2,7 @@
 Stable-Id: 01M83AC3WDKXQWH9KS595EYQY5
 Status: Draft
 Date: 2026-11-23
-Version: '0.4'
+Version: '0.5'
 Author: beauwilliams
 Subject: Compaction
 ---
@@ -60,12 +60,14 @@ The hook never blocks compaction.
 ## Modes
 
 - `off`: does nothing and sends nothing.
-- `shadow` (default, ADR-3, ADR-6): at each compaction, records the list it would have given; the harness compacts as usual. No provider key is needed and nothing is sent. In Claude Code the `PostCompact` summary is compared with the list afterwards, in the ledger, without its text. Codex gives no summary text, so there only the list is recorded.
+- `shadow` (default, ADR-3, ADR-6): at each compaction, records the list it would have given; the harness compacts as usual. No provider key is needed and nothing is sent; see below for how the chosen provider's key is kept out of the list. In Claude Code the `PostCompact` summary is compared with the list afterwards, in the ledger, without its text. Codex gives no summary text, so there only the list is recorded.
 - `on`: Claude Code only, not before replay evidence (ADR-3).
 
 ## What leaves the machine
 
 Nothing goes to a decision provider, in any mode. The list is chosen on the machine by rule.
+
+Compaction resolves the chosen provider's key only to remove it from the list and the ledger; it never sends the key or hands it to anything. The key comes from `apiKey`, then the chosen provider's variable, then `apiKeyCommand`, in the stop check's order, and the lookup is shared with the stop check. With the stop check `shadow` or `on`, compaction may run `apiKeyCommand` in the background, after the compaction's result is returned, once per process by compaction; compaction does not retry a failed or timed-out command (the stop check still does, on its next turn), and its output and errors are not logged or recorded. With the stop check `off`, compaction does not run the command, so a key that comes only from `apiKeyCommand` is covered by the generic redactor alone. A key under 8 characters is not removed.
 
 ## What the ledger records
 
@@ -119,3 +121,4 @@ Replay over recorded sessions, for each real compaction and for simulated ones a
 > | 2026-11-28 | Session counts regenerated: a trailing `.` or `:` is no longer part of a name, and a ninth compaction was recorded. | **substantive** |
 > | 2026-11-29 | Replay results added (TASK-25). Session counts regenerated without the harness's re-sent request rows, which had been read as conversation. | **substantive** |
 > | 2026-11-29 | Model dropped from compaction (ADR-12, TASK-26). | **substantive** |
+> | 2026-11-29 | Compaction resolves the provider key only to remove it from the list (TASK-29). | **substantive** |
