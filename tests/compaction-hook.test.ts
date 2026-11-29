@@ -3,7 +3,6 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   lastSummaryFingerprints,
   onCompact,
-  register,
   serially,
   resolveConfig,
   type CompactionDeps,
@@ -29,7 +28,7 @@ function deps(overrides: Partial<CompactionDeps> = {}, recorded: LedgerEntry[] =
   const all: CompactionDeps = {
     disabled: async () => false,
     previousSummary: async () => lastSummaryFingerprints(recorded),
-    knownSecrets: () => [],
+    knownSecrets: async () => [],
     record: async (entry) => {
       recorded.push(entry);
     },
@@ -201,7 +200,7 @@ describe('compactionHook', () => {
   it('scrubs a key the stop check already read, even one the redactor does not recognise', async () => {
     const key = 'plainkey0123456789abcdefXYZ';
     const run = async (known: string[]) => {
-      const { all, recorded, settle } = deps({ knownSecrets: () => known });
+      const { all, recorded, settle } = deps({ knownSecrets: async () => known });
       await compactionHook(config, all)(
         { trigger: 'manual', messages: [msg('user', `use ${key} and src/kept/name_1.ts`)] },
         async () => ({ messages: [msg('user', 'summary')] }),
@@ -248,30 +247,60 @@ describe('compactionHook', () => {
 });
 
 describe('session.compact wiring', () => {
-  async function compactWith(options: Record<string, unknown>, text: string) {
+  const KEY = 'Fw7_qL2mZx9-Rtb4Vn8Hc';
+
+  type Run = (
+    argv: string[],
+    opts: { timeoutMs: number },
+  ) => Promise<{
+    exitCode: number;
+    stdout: string;
+    stderr: string;
+  }>;
+
+  async function setup(
+    options: Record<string, unknown>,
+    env: Record<string, string> = {},
+    run: Run = () => {
+      throw new Error('compaction must not use process');
+    },
+  ) {
+    vi.resetModules();
+    const fresh = await import('../hooks/register.ts');
     const handlers = new Map<string, (...args: never[]) => unknown>();
-    register(
+    fresh.register(
       ((event: string, handler: (...args: never[]) => unknown) => {
         handlers.set(event, handler);
       }) as never,
       options as never,
     );
+    const chosen = fresh.resolveConfig(options as never).provider.keyVariable;
     const files = new Map<string, string>();
+    const logs: string[] = [];
+    const runs: { argv: string[]; timeoutMs: number }[] = [];
     const forbidden = (what: string) => () => {
       throw new Error(`compaction must not use ${what}`);
     };
     const $ = {
       env: {
         get: async (name: string) => {
-          if (name.endsWith('_API_KEY')) throw new Error(`compaction must not read ${name}`);
+          if (name.endsWith('_API_KEY')) {
+            if (name !== chosen) throw new Error(`compaction must not read ${name}`);
+            return env[name];
+          }
           return '/home/test';
         },
       },
       http: { fetch: forbidden('http') },
-      process: { run: forbidden('process') },
+      process: {
+        run: (argv: string[], opts: { timeoutMs: number }) => {
+          runs.push({ argv, timeoutMs: opts.timeoutMs });
+          return run(argv, opts);
+        },
+      },
       session: { id: async () => 'sess', cwd: async () => '/work' },
       clock: { sleep: forbidden('the clock') },
-      ui: { log: () => undefined },
+      ui: { log: (line: string) => void logs.push(line) },
       fs: {
         exists: async (path: string) => files.has(path),
         read: async (path: string) => files.get(path) ?? '',
@@ -279,32 +308,118 @@ describe('session.compact wiring', () => {
       },
     };
     const handler = handlers.get('session.compact') as (...args: unknown[]) => Promise<unknown>;
-    const result = { messages: [msg('user', 'Summary of src/asked/about.ts')] };
-    const out = await handler(
-      $,
-      { trigger: 'manual', messages: [msg('user', text, 'h1')] },
-      async () => result,
-    );
-    expect(out).toBe(result);
-    await vi.waitFor(() => expect(files.size).toBe(1));
-    const [written] = [...files.values()];
-    return written ?? '';
+    const compact = async (text: string) => {
+      const result = { messages: [msg('user', 'Summary of src/asked/about.ts')] };
+      const out = await handler(
+        $,
+        { trigger: 'manual', messages: [msg('user', text, 'h1')] },
+        async () => result,
+      );
+      expect(out).toBe(result);
+      return out;
+    };
+    const ledger = () => [...files.values()].join('');
+    const recorded = (count: number) =>
+      vi.waitFor(() => expect(ledger().split('\n').filter(Boolean)).toHaveLength(count));
+    return { compact, ledger, recorded, logs, runs };
   }
 
-  it('records a compaction without a key lookup, a command or a request', async () => {
+  async function compactWith(options: Record<string, unknown>, text: string) {
+    const s = await setup(options);
+    await s.compact(text);
+    await s.recorded(1);
+    return s.ledger();
+  }
+
+  it('records a compaction without a request', async () => {
     const written = await compactWith({}, 'fix src/asked/about.ts');
     expect(written).toContain('"feature":"compaction"');
     expect(written).toContain('"summaryChars":');
   });
 
   it('scrubs the configured key when no check has read one', async () => {
-    const key = 'Fw7_qL2mZx9Rtb4Vn8Hc';
     const written = await compactWith(
-      { apiKey: key, stopCheck: 'off' },
-      `fix src/asked/about.ts with ${key}`,
+      { apiKey: KEY, stopCheck: 'off' },
+      `fix src/asked/about.ts with ${KEY}`,
     );
     expect(written).toContain('src/asked/about.ts');
-    expect(written).not.toContain(key);
+    expect(written).not.toContain(KEY);
+  });
+
+  it("scrubs the provider variable's key before any stop check runs", async () => {
+    const s = await setup({}, { SUBQ_API_KEY: KEY });
+    await s.compact(`fix src/asked/about.ts with ${KEY}`);
+    await s.recorded(1);
+    expect(s.ledger()).toContain('src/asked/about.ts');
+    expect(s.ledger()).not.toContain(KEY);
+  });
+
+  it("scrubs the command's key with the stop check shadow or on, before it runs", async () => {
+    for (const stopCheck of ['shadow', 'on']) {
+      const s = await setup({ stopCheck, apiKeyCommand: 'print-key --raw' }, {}, async () => ({
+        exitCode: 0,
+        stdout: `${KEY}\n`,
+        stderr: '',
+      }));
+      await s.compact(`fix src/asked/about.ts with ${KEY}`);
+      await s.recorded(1);
+      expect(s.runs).toEqual([{ argv: ['print-key', '--raw'], timeoutMs: 10_000 }]);
+      expect(s.ledger()).toContain('src/asked/about.ts');
+      expect(s.ledger()).not.toContain(KEY);
+    }
+  });
+
+  it("scrubs the provider variable's key with the stop check off, without the command", async () => {
+    const s = await setup(
+      { provider: 'jev', stopCheck: 'off', apiKeyCommand: 'print-key' },
+      { JEV_API_KEY: KEY },
+    );
+    await s.compact(`fix src/asked/about.ts with ${KEY}`);
+    await s.recorded(1);
+    expect(s.runs).toHaveLength(0);
+    expect(s.ledger()).not.toContain(KEY);
+  });
+
+  it('records without waiting for a failed or timed-out command, and does not retry it', async () => {
+    for (const failure of ['exit', 'timeout']) {
+      let release: () => void = () => undefined;
+      const gate = new Promise<void>((done) => (release = done));
+      const s = await setup({ apiKeyCommand: 'print-key' }, {}, async () => {
+        await gate;
+        if (failure === 'timeout') throw new Error('timed out after 10000 ms');
+        return { exitCode: 1, stdout: '', stderr: 'locked' };
+      });
+      await s.compact('fix src/asked/about.ts');
+      expect(s.ledger()).toBe('');
+      release();
+      await s.recorded(1);
+      await s.compact('fix src/asked/other.ts');
+      await s.recorded(2);
+      expect(s.runs).toHaveLength(1);
+    }
+  });
+
+  it('sends nothing and keeps the key out of the ledger and the log, on a failed command too', async () => {
+    const s = await setup({ apiKeyCommand: 'print-key' }, {}, async () => {
+      throw new Error(`print-key failed: ${KEY}`);
+    });
+    await s.compact('fix src/asked/about.ts');
+    await s.recorded(1);
+    const failed = await setup({ apiKeyCommand: 'print-key' }, {}, async () => ({
+      exitCode: 2,
+      stdout: KEY,
+      stderr: KEY,
+    }));
+    await failed.compact('fix src/asked/about.ts');
+    await failed.recorded(1);
+    const found = await setup({}, { SUBQ_API_KEY: KEY });
+    await found.compact(`fix src/asked/about.ts with ${KEY}`);
+    await found.recorded(1);
+    for (const run of [s, failed, found]) {
+      expect(run.ledger()).not.toContain(KEY);
+      expect(run.logs.join('\n')).not.toContain(KEY);
+    }
+    expect([s.runs.length, failed.runs.length]).toEqual([1, 1]);
   });
 });
 

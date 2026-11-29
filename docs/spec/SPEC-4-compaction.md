@@ -60,12 +60,14 @@ The hook never blocks compaction.
 ## Modes
 
 - `off`: does nothing and sends nothing.
-- `shadow` (default, ADR-3, ADR-6): at each compaction, records the list it would have given; the harness compacts as usual. No provider key is needed and nothing is sent. In Claude Code the `PostCompact` summary is compared with the list afterwards, in the ledger, without its text. Codex gives no summary text, so there only the list is recorded.
+- `shadow` (default, ADR-3, ADR-6): at each compaction, records the list it would have given; the harness compacts as usual. No provider key is needed and nothing is sent; see below for how the chosen provider's key is kept out of the list. In Claude Code the `PostCompact` summary is compared with the list afterwards, in the ledger, without its text. Codex gives no summary text, so there only the list is recorded.
 - `on`: Claude Code only, not before replay evidence (ADR-3).
 
 ## What leaves the machine
 
 Nothing goes to a decision provider, in any mode. The list is chosen on the machine by rule.
+
+Compaction resolves the chosen provider's key only to remove it from the list and the ledger; it never sends the key or hands it to anything. The key comes from `apiKey`, then the chosen provider's variable, then `apiKeyCommand`, in the stop check's order, and the lookup is shared with the stop check. With the stop check `shadow` or `on`, compaction may run `apiKeyCommand` in the background, after the compaction's result is returned, once per process; a failed or timed-out command is not retried, and its output and errors are not logged or recorded. With the stop check `off`, compaction does not run the command, so a key that comes only from `apiKeyCommand` is covered by the generic redactor alone. A key under 8 characters is not removed.
 
 ## What the ledger records
 

@@ -86,8 +86,6 @@ export function isDisabledFor(cwd: string, disabledPaths: readonly string[]): bo
   return disabledPaths.some((path) => cwd === path || cwd.startsWith(`${path}/`));
 }
 
-const cachedKeys = new Map<string, string>();
-
 // The validator wants a literal name in each $.env.get call, so each key
 // variable is read by its own case.
 async function readKeyVariable($: EngineInterface, name: string): Promise<string | undefined> {
@@ -111,20 +109,49 @@ export async function resolveKey(
   return config.apiKey ?? (await lookup(config.provider.keyVariable));
 }
 
-async function apiKey($: EngineInterface, config: Config): Promise<string> {
-  const cached = cachedKeys.get(config.provider.id);
-  if (cached) return cached;
-  let key = await resolveKey(config, (name) => readKeyVariable($, name));
-  if (!key && config.apiKeyCommand.length > 0) {
-    const ran = await $.process.run(config.apiKeyCommand, { timeoutMs: 10_000 });
-    if (ran.exitCode === 0) key = ran.stdout.trim();
+const variableKeys = new Map<string, Promise<string | undefined>>();
+const commandKeys = new Map<string, Promise<string | undefined>>();
+
+function cachedLookup(
+  cache: Map<string, Promise<string | undefined>>,
+  id: string,
+  lookup: () => Promise<string | undefined>,
+): Promise<string | undefined> {
+  let pending = cache.get(id);
+  if (!pending) {
+    pending = lookup().then(
+      (key) => key || undefined,
+      () => undefined,
+    );
+    cache.set(id, pending);
   }
+  return pending;
+}
+
+/** Never throws; the command runs only when allowed, and each lookup runs once per process. */
+async function lookupKey(
+  $: EngineInterface,
+  config: Config,
+  allowCommand: boolean,
+): Promise<string | undefined> {
+  const id = config.provider.id;
+  const found = await cachedLookup(variableKeys, id, () =>
+    resolveKey(config, (name) => readKeyVariable($, name)),
+  );
+  if (found || !allowCommand || config.apiKeyCommand.length === 0) return found;
+  return cachedLookup(commandKeys, id, async () => {
+    const ran = await $.process.run(config.apiKeyCommand, { timeoutMs: 10_000 });
+    return ran.exitCode === 0 ? ran.stdout.trim() : undefined;
+  });
+}
+
+async function apiKey($: EngineInterface, config: Config): Promise<string> {
+  const key = await lookupKey($, config, true);
   if (!key) {
     throw new Error(
       `no ${config.provider.name} API key: set apiKey, ${config.provider.keyVariable} or apiKeyCommand`,
     );
   }
-  cachedKeys.set(config.provider.id, key);
   return key;
 }
 
@@ -185,8 +212,8 @@ type CompactOutput = {
 export type CompactionDeps = {
   disabled: () => Promise<boolean>;
   previousSummary: () => Promise<readonly string[]>;
-  /** The configured key and keys already read for another check; compaction never reads one itself. */
-  knownSecrets: () => readonly string[];
+  /** Keys to remove from the list; never sent or handed to anything else, and never throws. */
+  knownSecrets: () => Promise<readonly string[]>;
   record: (entry: LedgerEntry) => Promise<void>;
   log: (text: string) => void;
   background: (work: () => Promise<void>) => void;
@@ -251,7 +278,7 @@ export async function onCompact<E extends CompactInput, R extends CompactOutput>
         summaryMessages,
         tokensBefore: result.tokensBefore,
         tokensAfter: result.tokensAfter,
-        secrets: deps.knownSecrets(),
+        secrets: await deps.knownSecrets(),
       });
       await deps.record({
         ...entry,
@@ -311,10 +338,10 @@ export const register: Register = (on, options) => {
       {
         disabled: async () => isDisabledFor(await $.session.cwd(), config.disabledPaths),
         previousSummary: async () => lastSummaryFingerprints(await entries($)),
-        knownSecrets: () => [
-          ...(config.apiKey === undefined ? [] : [config.apiKey]),
-          ...cachedKeys.values(),
-        ],
+        knownSecrets: async () => {
+          const key = await lookupKey($, config, config.stopCheck !== 'off');
+          return [...new Set([config.apiKey, key].filter((k): k is string => k !== undefined))];
+        },
         record: (entry) => record($, entry),
         log: (line) => $.ui.log(line),
         background: (work) => {
