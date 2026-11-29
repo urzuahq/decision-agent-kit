@@ -1,6 +1,6 @@
 ---
 Stable-Id: 01M8JHS62PMNG66E3SGWBM0AEY
-Status: Open
+Status: Done
 Kind: chore
 Milestone: MILE-16
 Depends-on: TASK-25
@@ -15,9 +15,9 @@ Compaction chooses its list by rule only and sends nothing to a decision provide
 
 ## Acceptance checks
 
-- The compaction list is built with no model request, and shadow mode sends nothing. Evidence: `tests/compaction.test.ts`.
-- Shadow entries record the summary's length in characters, the baseline ADR-12 uses. Evidence: `tests/compaction-hook.test.ts`.
-- SPEC-4 drops the model question from "What is chosen" and says compaction sends nothing to a decision provider. Evidence: `docs/spec/SPEC-4-compaction.md`.
+- The compaction list is built with no model request, and shadow mode sends nothing — evidence: test:tests/compaction.test.ts
+- Shadow entries record the summary's length in characters, the baseline ADR-12 uses — evidence: test:tests/compaction-hook.test.ts
+- SPEC-4 drops the model question from "What is chosen" and says compaction sends nothing to a decision provider — evidence: code:docs/spec/SPEC-4-compaction.md
 
 ## Plan
 
@@ -26,6 +26,8 @@ Compaction chooses its list by rule only and sends nothing to a decision provide
 - [x] Update SPEC-4, the README and the setup skill.
 
 ## Evidence
+
+Status set to Done by the maintainer's page decision 426 (2026-11-29).
 
 Merged in #61 (866d43d) on 2026-11-29 by the maintainer.
 
