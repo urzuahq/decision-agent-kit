@@ -17,7 +17,7 @@ At 9 real compactions, of the 722 names the agent used afterwards:
 - the rules-only list held 23%, and the model's list 1%;
 - the summary and the rules-only list together hold at most 42%, if the summarizer keeps every listed name.
 
-That list fills SPEC-4's 4,000-character budget, about 122 names per compaction. Asking for a line on each, at an estimated 60 characters a line, would add about 7,000 characters to a 16,000-character summary. Replayed over the same 9 compactions with a smaller list, names only, the upper bound is 39% at 3,000 characters (about 90 names), 36% at 2,000 (about 56) and 32% at 1,000 (about 24); at 2,000 characters, 80% of the listed names go unused (`docs/evidence/ADR-12/list-budget-replay.txt`).
+That list fills SPEC-4's 4,000-character budget, about 122 names per compaction. Asking for a line on each, at an estimated 60 characters a line, would add about 7,000 characters to a 16,000-character summary. Replayed over the same 9 compactions with a smaller list, names only, the upper bound is 39% at 3,000 characters (about 90 names), 36% at 2,000 (about 56) and 32% at 1,000 (about 24); at 2,000 characters, 80% of the listed names go unused (`docs/evidence/ADR-12/list-budget-replay.txt`; that run counts 727 names used afterwards, because the sessions grew after TASK-25's run).
 
 The model said yes to almost no candidate, so it adds nothing over rules, and SPEC-4 already says `on` then uses rules only. The 42% is an upper bound. Whether a summarizer told to keep the listed names actually keeps them, and what the longer instructions do to the summary, cannot be measured from recorded sessions. Only live compactions can show it.
 
