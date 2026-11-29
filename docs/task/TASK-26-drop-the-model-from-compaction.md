@@ -21,10 +21,17 @@ Compaction chooses its list by rule only and sends nothing to a decision provide
 
 ## Plan
 
-- [ ] Remove the asker, the request and the threshold from `src/features/compaction`, keeping the rules list and the ledger entry.
-- [ ] Stop the hook from resolving a key for compaction.
-- [ ] Update SPEC-4, the README and the setup skill.
+- [x] Remove the asker, the request and the threshold from `src/features/compaction`, keeping the rules list and the ledger entry.
+- [x] Stop the hook from resolving a key for compaction.
+- [x] Update SPEC-4, the README and the setup skill.
 
 ## Evidence
 
-None yet.
+Merged in #61 (866d43d) on 2026-11-29 by the maintainer.
+
+- `buildCompactionList` and `shadowCompaction` in `src/features/compaction/compaction.ts` are synchronous and take no asker; the hook resolves no key for compaction and the replay's `--ask` is gone. `tests/compaction-hook.test.ts` runs the registered `session.compact` handler with a fake engine whose HTTP, process, clock and `*_API_KEY` reads throw, and the entry is still written.
+- Entries carry `summaryChars`, tested in `tests/compaction-hook.test.ts` and `tests/compaction.test.ts`.
+- SPEC-4 0.4 drops the model from "What is chosen" and says nothing goes to a decision provider in any mode; the README says the same. The setup skill lists `compaction` as `off` or `shadow` and says nothing about a model or key for it, so it needed no change.
+- The list scrubs the configured `apiKey` and any key the stop check already read; a key from the provider's variable or `apiKeyCommand` before any stop check runs is TASK-29.
+- On main at 940583e, `pnpm exec vitest run tests/compaction.test.ts tests/compaction-hook.test.ts tests/compaction-replay.test.ts`: 3 files, 57 tests passed.
+- Reviewed independently by two subagents that did not write the change, and by CodeRabbit, which found the configured-key gap fixed before merge.
