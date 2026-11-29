@@ -17,7 +17,7 @@ Compaction chooses its list by rule only and sends nothing to a decision provide
 
 - The compaction list is built with no model request, and shadow mode sends nothing. Evidence: `tests/compaction.test.ts`.
 - Shadow entries record the summary's length in characters, the baseline ADR-12 uses. Evidence: `tests/compaction-hook.test.ts`.
-- SPEC-4 drops the model question from "What is chosen" and says nothing leaves the machine for compaction. Evidence: `docs/spec/SPEC-4-compaction.md`.
+- SPEC-4 drops the model question from "What is chosen" and says compaction sends nothing to a decision provider. Evidence: `docs/spec/SPEC-4-compaction.md`.
 
 ## Plan
 

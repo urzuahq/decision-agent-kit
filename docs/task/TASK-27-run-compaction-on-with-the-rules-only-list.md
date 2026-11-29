@@ -16,7 +16,7 @@ With `compaction: on`, Claude Code compactions alternate: one tells the summariz
 ## Acceptance checks
 
 - SPEC-4 describes this route (Modes, what the harness is told, the ledger) before the code lands. Evidence: `docs/spec/SPEC-4-compaction.md`.
-- In `on`, the hook appends the list, passes the person's instructions, the messages and the trigger through unchanged, falls back to unchanged instructions after 1 second or on an error, and does nothing for `precompute`, subagents and `disabledPaths`. Evidence: `tests/compaction-hook.test.ts`.
+- In `on`, the hook appends the list, names only and at most 2,000 characters, passes the person's instructions, the messages and the trigger through unchanged, falls back to unchanged instructions after 1 second or on an error, and does nothing for `precompute`, compactions with an `agentId` and `disabledPaths`. Evidence: `tests/compaction-hook.test.ts`.
 - `off` and `shadow` behave as before, and `on` alternates with shadow. Evidence: `tests/compaction-hook.test.ts`.
 - `/decisions bad compaction` labels the last compaction, and `/decisions` shows the trial's counts and any ADR-12 stop criterion reached. Evidence: `tests/compaction-hook.test.ts`.
 - A live `on` compaction after a `/compact` with the person's own text keeps that text in the instructions, completes, and writes an entry with the summary's length, whether instructions were given and whether they passed through intact. Evidence: `docs/evidence/TASK-27/live-on-compactions.txt`, counts only.
