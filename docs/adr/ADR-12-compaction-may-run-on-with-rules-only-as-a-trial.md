@@ -1,6 +1,6 @@
 ---
 Stable-Id: 01M8JHS5N4NM66QAZCGQ17GEJ0
-Status: Proposed
+Status: Accepted
 Date: 2026-11-29
 Author: beauwilliams
 Deciders: beauwilliams
@@ -87,3 +87,4 @@ The trial fails when a stop criterion is met, or when it ends at the 10th `on` c
 > | Date | Change | Class |
 > |---|---|---|
 > | 2026-11-29 | Initial record. | **structural** |
+> | 2026-11-29 | Accepted by the maintainer, page decision 314. | **structural** |
