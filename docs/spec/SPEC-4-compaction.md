@@ -2,7 +2,7 @@
 Stable-Id: 01M83AC3WDKXQWH9KS595EYQY5
 Status: Draft
 Date: 2026-11-23
-Version: '0.4'
+Version: '0.5'
 Author: beauwilliams
 Subject: Compaction
 ---
@@ -121,3 +121,4 @@ Replay over recorded sessions, for each real compaction and for simulated ones a
 > | 2026-11-28 | Session counts regenerated: a trailing `.` or `:` is no longer part of a name, and a ninth compaction was recorded. | **substantive** |
 > | 2026-11-29 | Replay results added (TASK-25). Session counts regenerated without the harness's re-sent request rows, which had been read as conversation. | **substantive** |
 > | 2026-11-29 | Model dropped from compaction (ADR-12, TASK-26). | **substantive** |
+> | 2026-11-29 | Compaction resolves the provider key only to remove it from the list (TASK-29). | **substantive** |
