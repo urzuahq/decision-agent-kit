@@ -73,7 +73,7 @@ Nothing is added, no slot is taken and no entry is recorded for `precompute` com
 
 - `off`: does nothing and sends nothing.
 - `shadow` (default, ADR-3, ADR-6): at each compaction, records the list it would have given; the harness compacts as usual. No provider key is needed and nothing is sent; see below for how the chosen provider's key is kept out of the list. The summary is compared with the list afterwards, in the ledger, without its text. Only Claude Code is handled; the Codex command hook records nothing for compaction.
-- `on`: Claude Code only, opt-in through the `compaction` setting, documented as ADR-12's trial; the setting accepts `off`, `shadow` and `on`. TASK-27 builds this route; until it lands the setting accepts `off` and `shadow` only.
+- `on`: Claude Code only, opt-in through the `compaction` setting, documented as ADR-12's trial; the setting accepts `off`, `shadow` and `on`. TASK-27 built this route.
 
 ### Alternation
 
@@ -178,4 +178,4 @@ Replay over recorded sessions, for each real compaction and for simulated ones a
 > | 2026-11-29 | Model dropped from compaction (ADR-12, TASK-26). | **substantive** |
 > | 2026-11-29 | Compaction resolves the provider key only to remove it from the list (TASK-29). | **substantive** |
 > | 2026-11-29 | The `on` route for ADR-12's trial: what the summarizer is told, alternation, fallback, ledger fields and the trial in `/decisions`; the list budget is 2,000 characters (TASK-27). | **substantive** |
-| 2026-11-29 | A `skip` in an `on` slot writes a `failed` line with `reason`; an unwritable slot file runs the compaction as `on`; the 1-second limit starts once the slot is taken (TASK-27). | **substantive** |
+> | 2026-11-29 | A `skip` in an `on` slot writes a `failed` line with `reason`; an unwritable slot file runs the compaction as `on`; the 1-second limit starts once the slot is taken (TASK-27). | **substantive** |

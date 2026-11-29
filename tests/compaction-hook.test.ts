@@ -868,6 +868,101 @@ describe('compaction on', () => {
   });
 });
 
+describe('compaction on, robustness', () => {
+  it('treats non-string instructions as none and still runs the compaction', async () => {
+    const { all, recorded, settle } = trialDeps();
+    const sent: Sent[] = [];
+    const event = {
+      trigger: 'manual',
+      instructions: 42 as unknown as string,
+      messages: [msg('user', 'fix src/asked/about.ts')],
+    };
+    const result = { messages: [msg('user', 'Summary of src/asked/about.ts')] };
+    expect(
+      await compactionHook(onConfig, all)(event, async (e) => {
+        sent.push(e);
+        return result;
+      }),
+    ).toBe(result);
+    expect(sent[0]?.instructions).toBe(`${HEADING}\nsrc/asked/about.ts`);
+    await settle();
+    expect(recorded[0]).toMatchObject({ instructionsGiven: false, instructionsIntact: true });
+  });
+
+  it('runs the compaction as on when takeSlot, disabled or log throw', async () => {
+    const { all } = trialDeps({
+      takeSlot: () => {
+        throw new Error('boom');
+      },
+      log: () => {
+        throw new Error('boom');
+      },
+      sleep: () => Promise.reject(new Error('no clock')),
+      knownSecrets: () => new Promise(() => undefined),
+    });
+    const { sent, event } = await compactOn(all);
+    expect(sent[0]).toBe(event);
+    const thrown = trialDeps({
+      disabled: () => {
+        throw new Error('boom');
+      },
+    });
+    const again = await compactOn(thrown.all);
+    expect(again.sent[0]).toBe(again.event);
+    await thrown.settle();
+    expect(thrown.recorded).toEqual([]);
+  });
+
+  it('falls back as slow when the timer rejects, without waiting on a hung lookup', async () => {
+    const { all, logs } = trialDeps({
+      sleep: () => Promise.reject(new Error('no clock')),
+      knownSecrets: () => new Promise(() => undefined),
+    });
+    const { sent, event } = await compactOn(all, { instructions: 'mine' });
+    expect(sent[0]).toBe(event);
+    expect(logs).toEqual(['compaction on fell back: slow']);
+  });
+
+  it('writes the trial line when the ledger write fails', async () => {
+    const { all, lines, logs, settle } = trialDeps({
+      record: async () => {
+        throw new Error('disk full');
+      },
+    });
+    await compactOn(all);
+    await settle();
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatchObject({ kind: 'entry', applied: 'on' });
+    expect(logs).toEqual(['compaction on skipped: error']);
+  });
+
+  it('keeps the success line fixed at the 10th on compaction', () => {
+    let k = 0;
+    const on = (inSummary: number): TrialLine => ({
+      kind: 'entry',
+      at: `2026-12-01T00:00:${String(k++).padStart(2, '0')}.000Z`,
+      session: 's',
+      trigger: 'manual',
+      slot: 'on',
+      applied: 'on',
+      instructionsGiven: false,
+      instructionsIntact: true,
+      listedCount: 10,
+      inSummary,
+      summaryChars: 16_000,
+      listChars: 500,
+    });
+    const ten = Array.from({ length: 10 }, () => on(8));
+    const later = [...ten, ...Array.from({ length: 10 }, () => on(0))];
+    const line = (lines: TrialLine[]) =>
+      trialSummary(lines, Date.parse('2026-12-02T00:00:00Z')).find((l) =>
+        l.startsWith('At the 10th'),
+      );
+    expect(line(later)).toBe(line(ten));
+    expect(line(ten)).toContain('held share met');
+  });
+});
+
 describe('compaction on wiring', () => {
   async function setup(options: { failSlotWrite?: boolean; files?: Record<string, string> } = {}) {
     vi.resetModules();

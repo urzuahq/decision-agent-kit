@@ -174,8 +174,9 @@ generic redactor alone.
 alternate: one adds the list, names only and at most 2,000 characters, to the summary's
 instructions after any `/compact` text the person gave, and the next runs in shadow. If the list is
 not ready within 1 second, fails or is empty, the instructions go through unchanged. Each
-compaction adds a line of counts, never names or text, to
-`~/.claude/decision-agent-kit/compaction-trial.jsonl`; `/decisions` shows the trial's state and
+compaction that returns a summary adds a line of counts, never names or text, to
+`~/.claude/decision-agent-kit/compaction-trial.jsonl`; one in an `on` slot that throws or is
+skipped adds a `failed` line instead, and one with no summary messages writes nothing; `/decisions` shows the trial's state and
 `/decisions bad compaction` labels the session's last compaction that added the list.
 
 ## Development

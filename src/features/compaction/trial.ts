@@ -207,11 +207,13 @@ export function trialSummary(lines: readonly TrialLine[], now: number): string[]
   out.push(`Labelled bad: ${state.bad}.`);
   out.push(...(state.stops.length > 0 ? state.stops : ['No stop criterion reached.']));
   if (state.on.length >= 10) {
-    const heldMet = state.share !== undefined && state.share >= 0.7;
-    const sizeMet = state.medianOn !== undefined && state.medianOn <= 1.25 * state.baseline;
+    const tenth = lines.indexOf(state.on[9] as TrialLine);
+    const atTenth = trialState(lines.slice(0, tenth + 1));
+    const heldMet = atTenth.share !== undefined && atTenth.share >= 0.7;
+    const sizeMet = atTenth.medianOn !== undefined && atTenth.medianOn <= 1.25 * atTenth.baseline;
     const met = (ok: boolean) => (ok ? 'met' : 'not met');
     out.push(
-      `At the 10th on compaction: held share ${met(heldMet)}, median size ${met(sizeMet)}, no stop ${met(state.stops.length === 0)}; replay pending (TASK-28).`,
+      `At the 10th on compaction: held share ${met(heldMet)}, median size ${met(sizeMet)}, no stop ${met(atTenth.stops.length === 0)}; replay pending (TASK-28).`,
     );
   } else if (state.firstOn && now - Date.parse(state.firstOn) >= TRIAL_WEEKS_MS) {
     out.push('Inconclusive: 6 weeks since the first on compaction, with fewer than 10.');

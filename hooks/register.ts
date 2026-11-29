@@ -406,10 +406,18 @@ async function trialCompact<E extends CompactInput, R extends CompactOutput>(
   next: (e: E) => Promise<R>,
 ): Promise<R> {
   if (e.trigger === 'precompute' || e.agentId !== undefined) return next(e);
-  const disabled = await deps.disabled().catch(() => true);
+  const log = (line: string) => {
+    try {
+      deps.log(line);
+    } catch {
+      return;
+    }
+  };
+  const disabled = await (async () => deps.disabled())().catch(() => true);
   if (disabled) return next(e);
-  const slot = await deps.takeSlot().catch((): Slot => 'on');
-  const given = e.instructions !== undefined && e.instructions.trim() !== '';
+  const slot = await (async () => deps.takeSlot())().catch((): Slot => 'on');
+  const text = typeof e.instructions === 'string' ? e.instructions : undefined;
+  const given = text !== undefined && text.trim() !== '';
   let preparing: Promise<Prepared> | undefined;
   let fallback: Fallback | undefined;
   let block: string | undefined;
@@ -428,7 +436,7 @@ async function trialCompact<E extends CompactInput, R extends CompactOutput>(
         ),
         (async () => deps.sleep(TRIAL_LIMIT_MS))().then(
           () => 'slow' as const,
-          () => new Promise<never>(() => undefined),
+          () => 'slow' as const,
         ),
       ]);
       ms = deps.now() - started;
@@ -437,32 +445,35 @@ async function trialCompact<E extends CompactInput, R extends CompactOutput>(
       else if (outcome.built.listed.length === 0) fallback = 'empty';
       else {
         block = compactionBlock(outcome.built.listed);
-        sent = { ...e, instructions: withList(e.instructions, block) };
+        sent = { ...e, instructions: withList(text, block) };
       }
     } catch {
       fallback = 'error';
       block = undefined;
       sent = e;
     }
-    if (fallback === 'error' || fallback === 'slow')
-      deps.log(`compaction on fell back: ${fallback}`);
+    if (fallback === 'error' || fallback === 'slow') log(`compaction on fell back: ${fallback}`);
   }
 
   const failed = (reason: 'threw' | 'skipped') => {
     if (slot !== 'on') return;
-    deps.background(async () => {
-      try {
-        await deps.trial({
-          kind: 'failed',
-          at: new Date().toISOString(),
-          trigger: e.trigger,
-          slot: 'on',
-          reason,
-        });
-      } catch {
-        deps.log('compaction trial skipped: error');
-      }
-    });
+    try {
+      deps.background(async () => {
+        try {
+          await deps.trial({
+            kind: 'failed',
+            at: new Date().toISOString(),
+            trigger: e.trigger,
+            slot: 'on',
+            reason,
+          });
+        } catch {
+          log('compaction trial skipped: error');
+        }
+      });
+    } catch {
+      log('compaction trial skipped: error');
+    }
   };
   let result: R;
   try {
@@ -508,33 +519,37 @@ async function trialCompact<E extends CompactInput, R extends CompactOutput>(
         applied: block ? ('on' as const) : ('shadow' as const),
         ...(fallback ? { fallback } : {}),
         instructionsGiven: given,
-        ...(block
-          ? { instructionsIntact: sent.instructions === withList(e.instructions, block) }
-          : {}),
+        ...(block ? { instructionsIntact: sent.instructions === withList(text, block) } : {}),
         listChars: built.listed.length > 0 ? compactionBlock(built.listed).length : 0,
         summaryMessages: summaryMessages.length,
         leftOut: e.messages.length - since.length,
         summaryFingerprints: summaryMessages.map((m) => fingerprint(m.text)),
       };
-      await deps.record(entry);
-      await deps.trial({
-        kind: 'entry',
-        at: entry.at,
-        trigger: e.trigger,
-        slot,
-        applied: entry.applied,
-        ...(fallback ? { fallback } : {}),
-        instructionsGiven: given,
-        ...(entry.instructionsIntact === undefined
-          ? {}
-          : { instructionsIntact: entry.instructionsIntact }),
-        listedCount: built.listed.length,
-        inSummary: scored.inSummary as number,
-        summaryChars: scored.summaryChars as number,
-        listChars: entry.listChars,
-      });
+      const recorded = (async () => deps.record(entry))().then(
+        () => true,
+        () => false,
+      );
+      await deps
+        .trial({
+          kind: 'entry',
+          at: entry.at,
+          trigger: e.trigger,
+          slot,
+          applied: entry.applied,
+          ...(fallback ? { fallback } : {}),
+          instructionsGiven: given,
+          ...(entry.instructionsIntact === undefined
+            ? {}
+            : { instructionsIntact: entry.instructionsIntact }),
+          listedCount: built.listed.length,
+          inSummary: scored.inSummary as number,
+          summaryChars: scored.summaryChars as number,
+          listChars: entry.listChars,
+        })
+        .catch(() => log('compaction trial skipped: error'));
+      if (!(await recorded)) log('compaction on skipped: error');
     } catch {
-      deps.log('compaction on skipped: error');
+      log('compaction on skipped: error');
     }
   });
   return result;
