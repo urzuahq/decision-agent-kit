@@ -21,7 +21,7 @@ That list fills SPEC-4's 4,000-character budget, about 122 names per compaction.
 
 The model said yes to almost no candidate, so it adds nothing over rules, and SPEC-4 already says `on` then uses rules only. The 42% is an upper bound. Whether a summarizer told to keep the listed names actually keeps them, and what the longer instructions do to the summary, cannot be measured from recorded sessions. Only live compactions can show it.
 
-Claude Code's plugin `session.compact` event carries the summarizer's `instructions` and lets a hook pass on a changed copy (`next({ ...e, instructions })`; `SessionCompactInput` in the plugin types Claude Code generates locally at `.claude-plugin/types/claude-code/index.d.ts`, which are not committed), separately from the messages being summarized. No live session has yet confirmed that a person's own `/compact` text survives when a hook adds to it.
+Claude Code's plugin `session.compact` event carries the summarizer's `instructions` and lets a hook pass on a changed copy (`next({ ...e, instructions })`), separately from the messages being summarized. The repository checks this against its own stand-in, `types/claude-code/index.d.ts`, not Claude Code's declaration; how Claude Code treats a changed `instructions` value is not documented. No live session has yet confirmed that a person's own `/compact` text survives when a hook adds to it.
 
 The 9 recorded summaries are 12,642 to 24,737 characters long, with a median of 15,998 (`docs/evidence/TASK-8/native-compaction-losses.txt`).
 
@@ -77,7 +77,7 @@ The trial fails when a stop criterion is met, or when it ends at the 10th `on` c
 - `/decisions` gains a `bad compaction` label and shows the trial's counts and any stop criterion reached.
 - Evidence from the trial keeps counts only; listed names stay in the local ledger (ADR-8).
 - The replay favours `on`: names written into a summary can prompt the agent to use them, as the TASK-25 report already notes for the summary itself.
-- A secret the redactor does not recognise can be listed and kept word for word in the summary (ADR-5). The summary stays in the harness's own context, where the secret already was.
+- A secret the redactor does not recognise, such as a key containing `_` or `-`, can be listed, recorded in the local ledger as shadow mode already does, and kept word for word in the summary (ADR-5). The summary stays in the harness's own context, where the secret already was; keys the kit knows are scrubbed from the list (TASK-26).
 - `on` must not be built before this record is Accepted. The record check does not enforce `Depends-on: ADR-12`, so the domain's plan does.
 - Known risk, measured only by the size criteria and the maintainer's labels: a list of up to 2,000 characters, 80% of it unused in the replay, may crowd decisions and open threads out of the summary, or dilute a person's own `/compact` focus.
 - Making `on` the default, or extending it beyond the maintainer's sessions, needs a later record that cites the trial's results.
