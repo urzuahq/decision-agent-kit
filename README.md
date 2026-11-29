@@ -161,11 +161,9 @@ the check's. Credential-shaped text is replaced before sending; a secret with no
 recognisable shape is not caught. List a directory in `disabledPaths` and sessions started under it
 send nothing. The ledger records which provider and model each decision used.
 
-At each compaction in Claude Code, the compaction check sends up to 60 names (paths, identifiers,
-hashes, flags) with up to 200 characters of context each, the person's current request and the
-agent's last message, up to 1,500 characters each, all redacted the same way. Without a key it
-sends nothing and records a list chosen by rule. The compaction itself is unchanged; the ledger
-records the names, never the text around them.
+Compaction sends nothing to any provider. At each compaction in Claude Code, the list of names to
+keep is chosen on the machine by rule; the compaction itself is unchanged, and the ledger records
+the names and the summary's length, never the text around them.
 
 ## Development
 

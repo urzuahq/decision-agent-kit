@@ -2,9 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { losses } from '../eval/compaction-losses.ts';
 import {
-  askerFor,
   findPoints,
-  listAt,
   render,
   replayPoint,
   replaySession,
@@ -12,8 +10,6 @@ import {
   score,
   usedAfter,
 } from '../eval/compaction-replay.ts';
-import type { Asker } from '../src/decision/client.ts';
-import { buildCompactionList } from '../src/features/compaction/compaction.ts';
 
 const say = (role: 'user' | 'assistant', text: string, extra: object = {}) => ({
   type: role,
@@ -59,7 +55,6 @@ const B = 'src/bbb/two-file.ts';
 const C = 'src/ccc/three-file.ts';
 const D = 'src/ddd/four-file.ts';
 
-const wait = () => new Promise<never>(() => undefined);
 const context = { session: 'session-1', project: 'project-1' };
 
 const conversation = (turns: number) =>
@@ -254,7 +249,7 @@ describe('usedAfter', () => {
   });
 });
 
-describe('score and listAt', () => {
+describe('score', () => {
   it('counts kept-used, noise and refetches avoided', () => {
     const scored = score([A, B, C, D], new Set([A, B, 'other']), new Set([B, 'other']));
     expect(scored).toMatchObject({ listed: 4, keptUsed: 2, unused: 2, refetchesAvoided: 1 });
@@ -263,19 +258,11 @@ describe('score and listAt', () => {
   it('leaves refetches out when none are scored', () => {
     expect(score([A], new Set([A])).refetchesAvoided).toBeUndefined();
   });
-
-  it('keeps protected names whatever the probabilities', () => {
-    const candidates = [
-      { name: A, protected: true },
-      { name: B, protected: false },
-    ] as never;
-    expect(listAt(candidates, new Map(), 0.5)).toEqual([A]);
-  });
 });
 
 describe('replayPoint', () => {
-  it('scores the rules list and the summary at a real point without asking', async () => {
-    const row = await replayPoint(realPoint(), context, undefined, wait);
+  it('scores the rules list and the summary at a real point', () => {
+    const row = replayPoint(realPoint(), context);
     expect([...row.used].sort()).toEqual([A, B]);
     expect(row.refetched).toEqual([B]);
     expect(row.summaryKeptUsed).toBe(1);
@@ -285,106 +272,20 @@ describe('replayPoint', () => {
     expect(row.modelError).toBeUndefined();
   });
 
-  const probabilities: Record<string, number> = { [A]: 0.9, [B]: 0.6, [C]: 0.4, [D]: 0.2 };
-  const asker =
-    (calls: unknown[]): Asker =>
-    async (state) => {
-      calls.push(state);
-      const asked = (state as { candidates: { id: string; name: string }[] }).candidates;
-      return {
-        answers: Object.fromEntries(
-          asked.map(({ id, name }) => [id, { noul: probabilities[name] ?? 0 }]),
-        ),
-        inputTokens: 10,
-        requests: 1,
-      };
-    };
-
-  it('lists per threshold from one request', async () => {
-    const calls: unknown[] = [];
-    const row = await replayPoint(realPoint(), context, asker(calls), wait);
-    expect(calls).toHaveLength(1);
-    const listed = (key: string) => [...(row.model?.[key]?.names ?? [])].sort();
-    expect(listed('0.3')).toEqual([A, B, C]);
-    expect(listed('0.5')).toEqual([A, B]);
-    expect(listed('0.7')).toEqual([A]);
-    expect(row.model?.['0.3']).toMatchObject({ listed: 3, keptUsed: 2, unused: 1 });
-    expect(row.model?.['0.5']).toMatchObject({ listed: 2, keptUsed: 2, refetchesAvoided: 1 });
-    expect(row.model?.['0.7']).toMatchObject({ listed: 1, keptUsed: 1, refetchesAvoided: 0 });
-  });
-
-  it('asks once per point and no more', async () => {
-    const calls: unknown[] = [];
+  it('replays every point of a session by rules alone', () => {
     const rows = [
       result(`${A} ${B} ${C}`),
       ...conversation(4),
       boundary(),
       say('assistant', 'later'),
     ];
-    const out = await replaySession(rows, context, asker(calls), wait);
+    const out = replaySession(rows, context);
     expect(out).toHaveLength(findPoints(rows).length);
     expect(out.length).toBeGreaterThan(1);
-    expect(calls).toHaveLength(out.length);
+    expect(out.every((row) => row.model === undefined)).toBe(true);
   });
 
-  it('re-derives the 0.5 list as buildCompactionList builds it, in order', async () => {
-    const rows = [
-      result(`${A} ${B} ${C}`),
-      say('user', `look at ${D}`),
-      boundary(),
-      say('assistant', `${A} ${B} ${C} ${D}`),
-    ];
-    const point = findPoints(rows).find((p) => p.kind === 'real');
-    if (!point) throw new Error('no real point');
-    const row = await replayPoint(point, context, asker([]), wait);
-    const own = await buildCompactionList(point.before, asker([]), 5000, wait);
-    const names = own.listed.map((entry) => entry.name);
-    expect(names).toEqual([D, B, A]);
-    expect(row.model?.['0.5']?.names).toEqual(names);
-    expect(row.model?.['0.3']?.names).toEqual([D, C, B, A]);
-    expect(row.model?.['0.7']?.names).toEqual([D, A]);
-  });
-
-  it('cuts the list to the budget, protected names first', () => {
-    const long = (i: number) => `src/long/${String(i).padStart(10, '0')}.ts`;
-    const candidates = [
-      { name: 'src/prot/protected.ts', protected: true },
-      ...[1, 2, 3, 4].map((i) => ({ name: long(i), protected: false })),
-    ] as never;
-    const all = new Map([1, 2, 3, 4].map((i) => [long(i), 0.9]));
-    const budget = 'src/prot/protected.ts'.length + 1 + long(1).length;
-    expect(listAt(candidates, all, 0.5, budget)).toEqual(['src/prot/protected.ts', long(1)]);
-    expect(listAt(candidates, all, 0.5, budget - 1)).toEqual(['src/prot/protected.ts']);
-  });
-
-  it('sends only the allowed state, at most 60 candidates, with the key scrubbed', async () => {
-    const key = 'plainkey0123456789abcdefXYZ';
-    const many = Array.from({ length: 70 }, (_, i) => `src/gen/file-${i}.ts`).join(' ');
-    const rows = [
-      result(`${many} token=${key}`),
-      say('user', 'carry on with the work'),
-      say('assistant', 'working'),
-      boundary(),
-      say('assistant', 'src/gen/file-1.ts'),
-    ];
-    const point = findPoints(rows).find((p) => p.kind === 'real');
-    if (!point) throw new Error('no real point');
-    const sent: { state: Record<string, unknown>; questions: Record<string, unknown> }[] = [];
-    const spy: Asker = async (state, questions) => {
-      sent.push({ state: state as Record<string, unknown>, questions });
-      return { answers: {}, inputTokens: 0, requests: 1 };
-    };
-    await replayPoint(point, context, spy, wait, [key]);
-    expect(sent).toHaveLength(1);
-    const { state, questions } = sent[0] ?? { state: {}, questions: {} };
-    expect(Object.keys(state).sort()).toEqual(['candidates', 'last_agent_message', 'user_request']);
-    const candidates = state['candidates'] as unknown[];
-    expect(candidates.length).toBeLessThanOrEqual(60);
-    expect(Object.keys(questions)).toHaveLength(candidates.length);
-    expect(JSON.stringify(state)).not.toContain(key);
-  });
-
-  it('relies on the key being passed as a secret, since the redactor alone keeps it', async () => {
+  it('scrubs a secret passed in from the names it lists', () => {
     const key = 'plainkey0123456789abcdefXYZ';
     const rows = [
       result(`src/gen/other_name1.ts ${key}`),
@@ -395,73 +296,31 @@ describe('replayPoint', () => {
     ];
     const point = findPoints(rows).find((p) => p.kind === 'real');
     if (!point) throw new Error('no real point');
-    const sent: unknown[] = [];
-    const spy: Asker = async (state) => {
-      sent.push(state);
-      return { answers: {}, inputTokens: 0, requests: 1 };
-    };
-    await replayPoint(point, context, spy, wait);
-    expect(JSON.stringify(sent)).toContain(key);
-  });
-
-  it('records a failed request and leaves the model lists out', async () => {
-    const failing: Asker = async () => {
-      throw new Error('down');
-    };
-    const row = await replayPoint(realPoint(), context, failing, wait);
-    expect(row.modelError).toBe('error');
-    expect(row.model).toBeUndefined();
-  });
-});
-
-describe('askerFor', () => {
-  it('builds no asker and reads no key without --ask', () => {
-    const env = new Proxy(
-      {},
-      {
-        get() {
-          throw new Error('read the environment');
-        },
-      },
-    );
-    expect(askerFor(false, undefined, env)).toEqual({ apiKey: '' });
-  });
-
-  it('needs the key with --ask', () => {
-    expect(() => askerFor(true, undefined, {})).toThrow('--ask needs');
+    expect(replayPoint(point, context).rules.names).toContain(key);
+    expect(replayPoint(point, context, [key]).rules.names).not.toContain(key);
   });
 });
 
 describe('render', () => {
-  it('totals the rules over the same points as the model and says how many sessions were scanned', async () => {
-    const answered = await replayPoint(
-      realPoint(),
-      context,
-      async () => ({ answers: {}, inputTokens: 0, requests: 1 }),
-      wait,
-    );
-    const failed = await replayPoint(
-      realPoint(),
-      context,
-      async () => {
-        throw new Error('down');
-      },
-      wait,
-    );
+  it('totals the rules over the same points as the saved model lists and says how many sessions were scanned', () => {
+    const row = replayPoint(realPoint(), context);
+    const answered = { ...row, model: { '0.3': row.rules, '0.5': row.rules, '0.7': row.rules } };
+    const failed = { ...row, modelError: 'error' };
     const text = render([answered, failed], 7);
     expect(text).toContain('Sessions scanned: 7.');
     expect(text).toContain('rules, same 1');
     expect(text).toMatch(/rules {18}listed 8/);
   });
 
-  it('prints counts without names and says what was not run', async () => {
-    const row = await replayPoint(realPoint(), context, undefined, wait);
+  it('prints counts without names and says the model is not run', () => {
+    const row = replayPoint(realPoint(), context);
     const text = render([row]);
     for (const hidden of [A, B, C, D, context.session, context.project]) {
       expect(text).not.toContain(hidden);
     }
     expect(text).toContain('Sessions with at least one point: 1. Points: 1 real, 0 simulated.');
     expect(text).toContain('not run');
+    expect(text).toContain('evaluated in TASK-25');
     expect(text).toContain('Limits');
     expect(text).toContain('a proxy');
     expect(text).toContain(
@@ -484,9 +343,9 @@ describe('on top of the summary', () => {
     );
   });
 
-  it('rescores saved rules and model lists against the summary, with no request', async () => {
+  it('rescores saved rules and model lists against the summary', () => {
     const point = realPoint();
-    const row = await replayPoint(point, context, undefined, wait);
+    const row = replayPoint(point, context);
     const listed = (names: string[]) => ({ listed: names.length, keptUsed: 0, unused: 0, names });
     const saved = { ...row, rules: listed([A, B, D]), model: { '0.5': listed([B]) } };
     const again = rescore(saved, [point]);

@@ -1,33 +1,20 @@
 import { names } from '../../core/names.ts';
 import { createRedactor } from '../../core/redact.ts';
-import { abridge, inputJson, type Message } from '../../core/transcript.ts';
-import { DecisionError, type Asker, type Question } from '../../decision/client.ts';
+import { inputJson, type Message } from '../../core/transcript.ts';
 import type { LedgerEntry } from '../stop-check/ledger.ts';
 
 export type CompactMessage = Message;
 
 export type CompactionOptions = {
-  /** Probability at or above which a candidate is listed. */
-  keepThreshold: number;
-  /** Most unprotected candidates put to the model in one request. */
-  maxAsked: number;
   /** Characters the joined list may take. */
   budgetChars: number;
   /** Characters of context kept around a candidate's last appearance. */
   contextChars: number;
-  /** Characters of the person's request and of the agent's last message. */
-  messageChars: number;
-  /** Characters the request state may take. */
-  requestChars: number;
 };
 
 export const DEFAULT_COMPACTION_OPTIONS: CompactionOptions = {
-  keepThreshold: 0.5,
-  maxAsked: 60,
   budgetChars: 4000,
   contextChars: 200,
-  messageChars: 1500,
-  requestChars: 16000,
 };
 
 export type Candidate = {
@@ -41,20 +28,10 @@ export type Candidate = {
   seq: number;
 };
 
-export type Listed = { name: string; p?: number; protected?: true };
+export type Listed = { name: string; protected?: true };
 
 const EDIT_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit']);
 const EDIT_PATH_KEYS = ['file_path', 'notebook_path'];
-
-const KEEP: Question = {
-  type: 'noul',
-  instructions:
-    'Will the remaining work need this exact string? `context` shows where it was last seen.',
-  criteria: {
-    false:
-      'The string was incidental output, a one-off value, or something already settled, and work can go on without it',
-  },
-};
 
 function around(text: string, name: string, chars: number): string {
   const at = text.lastIndexOf(name);
@@ -175,14 +152,6 @@ function lastPersonIndex(messages: readonly CompactMessage[]): number {
   return -1;
 }
 
-function lastAgentText(messages: readonly CompactMessage[]): string {
-  for (let i = messages.length - 1; i >= 0; i--) {
-    const message = messages[i];
-    if (message?.role === 'assistant' && message.text.trim() !== '') return message.text;
-  }
-  return '';
-}
-
 /** Names in order while the list, one per line, stays within the budget. */
 export function withinBudget(ordered: readonly string[], budget: number): string[] {
   const kept: string[] = [];
@@ -196,118 +165,25 @@ export function withinBudget(ordered: readonly string[], budget: number): string
   return kept;
 }
 
-export type CompactionList = {
-  listed: Listed[];
-  source: 'model' | 'rules';
-  asked: number;
-  requestChars: number;
-  inputTokens: number;
-  error?: string;
-};
-
-export type BuiltState = { state: unknown; asked: Candidate[]; chars: number };
-
-/** The request: the unprotected candidates, newest first, cut until it fits. */
-export function buildState(
-  messages: readonly CompactMessage[],
-  candidates: readonly Candidate[],
-  redact: (text: string) => string,
-  options: CompactionOptions = DEFAULT_COMPACTION_OPTIONS,
-): BuiltState {
-  const asked = candidates
-    .filter((candidate) => !candidate.protected)
-    .sort(newestFirst)
-    .slice(0, options.maxAsked);
-  const request = messages[lastPersonIndex(messages)];
-  const userRequest = abridge(redact(request ? personText(request) : ''), options.messageChars);
-  const lastAgentMessage = abridge(redact(lastAgentText(messages)), options.messageChars);
-  const build = () => ({
-    user_request: userRequest,
-    last_agent_message: lastAgentMessage,
-    candidates: asked.map((candidate, i) => ({
-      id: `n${i + 1}`,
-      name: candidate.name,
-      context: redact(candidate.context),
-    })),
-  });
-  let state = build();
-  while (asked.length > 0 && JSON.stringify(state).length > options.requestChars) {
-    asked.pop();
-    state = build();
-  }
-  return { state, asked, chars: JSON.stringify(state).length };
-}
-
-function withTimeout<T>(
-  work: Promise<T>,
-  ms: number,
-  sleep: (ms: number) => Promise<unknown>,
-): Promise<T> {
-  const timeout = sleep(ms).then(() => {
-    throw new Error('timeout');
-  });
-  return Promise.race([work, timeout]);
-}
-
-function errorKind(error: unknown): string {
-  if (error instanceof DecisionError) return error.errorType;
-  return error instanceof Error && error.message === 'timeout' ? 'timeout' : 'error';
-}
+export type CompactionList = { listed: Listed[]; candidates: Candidate[] };
 
 /**
- * The names to keep: the protected ones first, then the rest by the model's
- * answers when `ask` is given and answers in time, else by rule. Both lists
- * run most recently seen first and are cut to the budget.
+ * The names to keep: the protected ones first, then the rest, most recently
+ * seen first and ties by most often seen, cut to the budget.
  */
-export async function buildCompactionList(
+export function buildCompactionList(
   messages: readonly CompactMessage[],
-  ask: Asker | undefined,
-  timeoutMs: number,
-  sleep: (ms: number) => Promise<unknown>,
   options: CompactionOptions = DEFAULT_COMPACTION_OPTIONS,
   secrets: readonly string[] = [],
-): Promise<CompactionList & { candidates: Candidate[] }> {
+): CompactionList {
   const candidates = collectCandidates(messages, options.contextChars, secrets);
-  const protectedNames = candidates.filter((candidate) => candidate.protected);
-  const rest = candidates.filter((candidate) => !candidate.protected);
-  const result = {
-    listed: [] as Listed[],
-    source: 'rules' as 'model' | 'rules',
-    asked: 0,
-    requestChars: 0,
-    inputTokens: 0,
-    candidates,
-  } as CompactionList & { candidates: Candidate[] };
-
-  let picks: Listed[] = rest.map((candidate) => ({ name: candidate.name }));
-  if (ask && rest.length > 0) {
-    const redact = withSecrets(createRedactor(), secrets);
-    const { state, asked, chars } = buildState(messages, candidates, redact, options);
-    result.asked = asked.length;
-    result.requestChars = chars;
-    const questions: Record<string, Question> = {};
-    asked.forEach((_candidate, i) => (questions[`n${i + 1}`] = KEEP));
-    try {
-      const answer = await withTimeout(ask(state, questions), timeoutMs, sleep);
-      result.inputTokens = answer.inputTokens;
-      picks = [];
-      asked.forEach((candidate, i) => {
-        const p = answer.answers[`n${i + 1}`]?.noul;
-        if (typeof p === 'number' && Number.isFinite(p) && p >= options.keepThreshold) {
-          picks.push({ name: candidate.name, p });
-        }
-      });
-      result.source = 'model';
-    } catch (error) {
-      result.error = errorKind(error);
-    }
-  }
-
-  const order = new Map(rest.map((candidate, i) => [candidate.name, i]));
-  picks.sort((a, b) => (order.get(a.name) ?? 0) - (order.get(b.name) ?? 0));
   const ordered: Listed[] = [
-    ...protectedNames.map((candidate): Listed => ({ name: candidate.name, protected: true })),
-    ...picks,
+    ...candidates
+      .filter((candidate) => candidate.protected)
+      .map((candidate): Listed => ({ name: candidate.name, protected: true })),
+    ...candidates
+      .filter((candidate) => !candidate.protected)
+      .map((candidate): Listed => ({ name: candidate.name })),
   ];
   const fits = new Set(
     withinBudget(
@@ -315,8 +191,7 @@ export async function buildCompactionList(
       options.budgetChars,
     ),
   );
-  result.listed = ordered.filter((entry) => fits.has(entry.name));
-  return result;
+  return { listed: ordered.filter((entry) => fits.has(entry.name)), candidates };
 }
 
 export type ShadowInput = {
@@ -325,9 +200,6 @@ export type ShadowInput = {
   summaryMessages: readonly CompactMessage[];
   tokensBefore?: number;
   tokensAfter?: number;
-  ask?: Asker;
-  timeoutMs: number;
-  sleep: (ms: number) => Promise<unknown>;
   options?: CompactionOptions;
   /** Strings, such as the provider key, that no name may contain or be part of. */
   secrets?: readonly string[];
@@ -352,18 +224,12 @@ function appears(text: string, name: string): boolean {
 }
 
 /** The ledger entry for the list a compaction would have been given. Names only. */
-export async function shadowCompaction(input: ShadowInput): Promise<LedgerEntry> {
+export function shadowCompaction(input: ShadowInput): LedgerEntry {
   const now = input.now ?? Date.now;
   const started = now();
-  const built = await buildCompactionList(
-    input.messages,
-    input.ask,
-    input.timeoutMs,
-    input.sleep,
-    input.options,
-    input.secrets,
-  );
+  const built = buildCompactionList(input.messages, input.options, input.secrets);
   const summary = input.summaryMessages.map((message) => message.text).join('\n');
+  const summaryChars = input.summaryMessages.reduce((sum, message) => sum + message.text.length, 0);
   const inSummary = built.listed.filter((entry) => appears(summary, entry.name)).length;
   const finished = now();
   return {
@@ -375,12 +241,9 @@ export async function shadowCompaction(input: ShadowInput): Promise<LedgerEntry>
     ...(input.tokensAfter === undefined ? {} : { tokensAfter: input.tokensAfter }),
     candidates: built.candidates.length,
     protected: built.candidates.filter((candidate) => candidate.protected).length,
-    source: built.source,
     listed: built.listed,
     inSummary,
-    requestChars: built.requestChars,
-    inputTokens: built.inputTokens,
+    summaryChars,
     ms: finished - started,
-    ...(built.error === undefined ? {} : { error: built.error }),
   };
 }

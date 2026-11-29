@@ -2,7 +2,7 @@
 Stable-Id: 01M83AC3WDKXQWH9KS595EYQY5
 Status: Draft
 Date: 2026-11-23
-Version: '0.3'
+Version: '0.4'
 Author: beauwilliams
 Subject: Compaction
 ---
@@ -42,9 +42,9 @@ Neither harness documents a way for a plugin to write the summary itself or keep
 ## What is chosen
 
 1. **Candidates, by rule.** From the conversation since the previous compaction, every name as defined above that appears in a tool call's input or result, or in the person's messages. Each candidate carries where it was last seen and how often.
-2. **Protected.** Names in the person's messages in the current task, and file paths the agent edited. They go on the list whatever the model says, and the budget cut never removes them; if they alone exceed the budget, the most recently seen are kept.
-3. **The model is asked about the rest.** One request with up to 60 candidates, each with up to 200 characters of the context it was last seen in, the person's current request (up to 1,500 characters) and the agent's last message (up to 1,500 characters). That is at most about 16,000 characters, roughly 4,000 tokens, well inside the size ADR-6 sets. One yes/no question per candidate: will the remaining work need this exact string? A candidate is listed when its probability is at or above `keepThreshold` (set from replay; 0.5 to start).
-4. **Budget.** The list fits in 4,000 characters, so the instructions never crowd out the summary itself. Protected names go first; the model's picks fill the rest, most recently seen first.
+2. **Protected.** Names in the person's messages in the current task, and file paths the agent edited. They go on the list first, and the budget cut never removes them; if they alone exceed the budget, the most recently seen are kept.
+3. **Rest, by rule.** The other candidates follow, most recently seen first, ties by most often seen.
+4. **Budget.** The list fits in 4,000 characters, so the instructions never crowd out the summary itself.
 
 ## What the harness is told
 
@@ -55,21 +55,21 @@ Keep these strings exactly as written in the summary, with one line on what each
 <one name per line>
 ```
 
-If the model cannot be reached in 5 seconds, the hook prints the rule-chosen names only. It never blocks compaction.
+The hook never blocks compaction.
 
 ## Modes
 
 - `off`: does nothing and sends nothing.
-- `shadow` (default, ADR-3, ADR-6): at each compaction, records the list it would have given; the harness compacts as usual. Without a provider key, the list is rules only and nothing is sent, as the stop check does. In Claude Code the `PostCompact` summary is compared with the list afterwards, in the ledger, without its text. Codex gives no summary text, so there only the list is recorded.
+- `shadow` (default, ADR-3, ADR-6): at each compaction, records the list it would have given; the harness compacts as usual. No provider key is needed and nothing is sent. In Claude Code the `PostCompact` summary is compared with the list afterwards, in the ledger, without its text. Codex gives no summary text, so there only the list is recorded.
 - `on`: Claude Code only, not before replay evidence (ADR-3).
 
 ## What leaves the machine
 
-Up to 60 names with one line of context each, the person's current request and the agent's last message, redacted (ADR-5). This is less than trimming sends and more than the stop check.
+Nothing goes to a decision provider, in any mode. The list is chosen on the machine by rule.
 
 ## What the ledger records
 
-Per compaction: the trigger, token counts before and after, the number of candidates, the names listed with their probabilities, how many of them the summary contains, and the time taken. Names are recorded; no surrounding text.
+Per compaction: the trigger, token counts before and after, the number of candidates, the names listed, how many of them the summary contains, the summary's length in characters, and the time taken. Names are recorded; no surrounding text.
 
 ## What must be measured before `on`
 
@@ -119,3 +119,4 @@ Replay over recorded sessions, for each real compaction and for simulated ones a
 > | 2026-11-23 | Initial record. | **structural** |
 > | 2026-11-28 | Session counts regenerated: a trailing `.` or `:` is no longer part of a name, and a ninth compaction was recorded. | **substantive** |
 > | 2026-11-29 | Replay results added (TASK-25). Session counts regenerated without the harness's re-sent request rows, which had been read as conversation. | **substantive** |
+> | 2026-11-29 | Model dropped from compaction (ADR-12, TASK-26). | **substantive** |
