@@ -22,6 +22,7 @@ export type TrialFailed = {
   session: string;
   trigger: string;
   slot: 'on';
+  reason: 'threw' | 'skipped';
 };
 export type TrialLabel = { kind: 'label'; label: 'bad'; session: string; at: string };
 export type TrialLine = TrialEntry | TrialFailed | TrialLabel;
@@ -70,6 +71,7 @@ export function formatTrialLine(line: TrialLine): string {
         session: line.session,
         trigger: line.trigger,
         slot: 'on',
+        reason: line.reason,
       })}\n`;
     case 'label':
       return `${JSON.stringify({ kind: 'label', label: 'bad', session: line.session, at: line.at })}\n`;

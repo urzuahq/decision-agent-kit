@@ -448,28 +448,35 @@ async function trialCompact<E extends CompactInput, R extends CompactOutput>(
       deps.log(`compaction on fell back: ${fallback}`);
   }
 
+  const failed = (reason: 'threw' | 'skipped') => {
+    if (slot !== 'on') return;
+    deps.background(async () => {
+      try {
+        await deps.trial({
+          kind: 'failed',
+          at: new Date().toISOString(),
+          trigger: e.trigger,
+          slot: 'on',
+          reason,
+        });
+      } catch {
+        deps.log('compaction trial skipped: error');
+      }
+    });
+  };
   let result: R;
   try {
     result = await next(sent);
   } catch (error) {
-    if (slot === 'on') {
-      deps.background(async () => {
-        try {
-          await deps.trial({
-            kind: 'failed',
-            at: new Date().toISOString(),
-            trigger: e.trigger,
-            slot: 'on',
-          });
-        } catch {
-          deps.log('compaction trial skipped: error');
-        }
-      });
-    }
+    failed('threw');
     throw error;
   }
+  if (result.skip !== undefined) {
+    failed('skipped');
+    return result;
+  }
   const out = result.messages;
-  if (result.skip !== undefined || !out) return result;
+  if (!out) return result;
   const summaryMessages = summaryOf(e, out);
   if (summaryMessages.length === 0) return result;
 

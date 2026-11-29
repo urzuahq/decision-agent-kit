@@ -813,6 +813,7 @@ describe('compaction on', () => {
                 at: expect.any(String),
                 trigger: 'auto',
                 slot: 'on',
+                reason: 'threw',
                 session: 'sess',
               },
             ]
@@ -821,12 +822,8 @@ describe('compaction on', () => {
     }
   });
 
-  it('uses the slot and records nothing for a skip or no summary messages', async () => {
-    for (const result of [
-      { skip: 'blocked' },
-      { messages: [] },
-      { messages: [msg('user', ' ')] },
-    ]) {
+  it('uses the slot and records nothing for no summary messages', async () => {
+    for (const result of [{ messages: [] }, { messages: [msg('user', ' ')] }]) {
       const { all, recorded, lines, slot, settle } = trialDeps();
       const out = await compactionHook(onConfig, all)(
         { trigger: 'manual', messages: [msg('user', 'fix src/asked/about.ts')] },
@@ -836,6 +833,38 @@ describe('compaction on', () => {
       await settle();
       expect([recorded, lines, slot()]).toEqual([[], [], '{"next":"shadow"}']);
     }
+  });
+
+  it('writes a skipped failed line for a skip in an on slot, and nothing in a shadow slot', async () => {
+    for (const start of ['on', 'shadow'] as const) {
+      const { all, recorded, lines, settle } = trialDeps({}, start);
+      const skipped = { skip: 'blocked' };
+      const out = await compactionHook(onConfig, all)(
+        { trigger: 'manual', messages: [msg('user', 'fix src/asked/about.ts')] },
+        async () => skipped,
+      );
+      expect(out).toBe(skipped);
+      await settle();
+      expect(recorded).toEqual([]);
+      expect(lines).toEqual(
+        start === 'on'
+          ? [
+              {
+                kind: 'failed',
+                at: expect.any(String),
+                trigger: 'manual',
+                slot: 'on',
+                reason: 'skipped',
+                session: 'sess',
+              },
+            ]
+          : [],
+      );
+    }
+    const blocked = trialState([
+      { kind: 'failed', at: 'x', session: 's', trigger: 'auto', slot: 'on', reason: 'skipped' },
+    ]);
+    expect(blocked.stops[0]).toMatch(/^Stop: an on compaction failed/);
   });
 });
 
@@ -1097,7 +1126,16 @@ describe('the trial in /decisions', () => {
     const fb = (fallback: 'slow' | 'error' | 'empty') =>
       entry({ applied: 'shadow', fallback, instructionsIntact: undefined });
     for (const reached of [
-      [{ kind: 'failed', at: 'x', session: 's', trigger: 'auto', slot: 'on' } as TrialLine],
+      [
+        {
+          kind: 'failed',
+          at: 'x',
+          session: 's',
+          trigger: 'auto',
+          slot: 'on',
+          reason: 'threw',
+        } as TrialLine,
+      ],
       [fb('error')],
       [entry({ instructionsIntact: false })],
     ]) {
@@ -1105,7 +1143,7 @@ describe('the trial in /decisions', () => {
     }
     expect(trialState([fb('slow'), fb('empty')]).stops).toEqual([]);
     const failedOnly = trialState([
-      { kind: 'failed', at: 'x', session: 's', trigger: 'auto', slot: 'on' },
+      { kind: 'failed', at: 'x', session: 's', trigger: 'auto', slot: 'on', reason: 'threw' },
     ]);
     expect(failedOnly.on).toHaveLength(0);
   });
