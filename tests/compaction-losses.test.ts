@@ -3,10 +3,12 @@ import { describe, expect, it } from 'vitest';
 import { losses } from '../eval/compaction-losses.ts';
 
 const say = (role: string, text: string, uuid?: string) => ({
+  type: role,
   uuid,
   message: { role, content: [{ type: 'text', text }] },
 });
 const result = (text: string) => ({
+  type: 'user',
   message: { role: 'user', content: [{ type: 'tool_result', content: text }] },
 });
 
@@ -26,6 +28,7 @@ describe('losses', () => {
         },
       },
       {
+        type: 'user',
         isCompactSummary: true,
         message: { role: 'user', content: 'Worked on src/kept/in-summary.ts' },
       },
@@ -46,5 +49,24 @@ describe('losses', () => {
         unexplained: 1,
       },
     ]);
+  });
+
+  it('ignores request blobs on both sides of a compaction', () => {
+    const blob = (text: string) => ({
+      type: 'api-request-blob',
+      message: { role: 'user', content: [{ type: 'text', text }] },
+    });
+    const rows = [
+      say('user', 'src/real/before.ts'),
+      blob('src/only/in-blob-before.ts'),
+      { type: 'system', subtype: 'compact_boundary', compactMetadata: { trigger: 'auto' } },
+      blob('src/real/before.ts src/only/in-blob-before.ts'),
+      say('assistant', 'src/real/before.ts src/only/in-blob-before.ts'),
+    ];
+    expect(losses(rows)[0]).toMatchObject({
+      usedFromBefore: 1,
+      refetched: 0,
+      unexplained: 1,
+    });
   });
 });
