@@ -13,7 +13,7 @@ Dependency updates opened by Renovate are merged once their checks pass, so the 
 
 ## Acceptance checks
 
-- The relayed updates are merged with `make ci` passing — evidence: code:pnpm-lock.yaml
+- The relayed updates are merged with `make ci` passing — evidence: code:docs/evidence/TASK-31/merged-updates.txt
 
 ## Plan
 
