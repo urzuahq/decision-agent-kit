@@ -15,7 +15,7 @@ The README and the GitHub repository description claim only what the code and th
 ## Acceptance checks
 
 - The README says Codex has been run live in shadow only, and that `on` is covered by tests and not yet run live. Evidence: `README.md`.
-- The repository description says the same, and that TypeSafe Jev and Levanto Sage are configured but not yet called. Evidence: the repository's description on GitHub, set on 2026-11-29.
+- The repository description says Codex has been run live in shadow only, and that TypeSafe Jev and Levanto Sage are configured but not yet called. Evidence: the repository's description on GitHub.
 
 ## Context
 
@@ -28,4 +28,4 @@ Site research relayed by the domain orchestrator on 2026-11-29 found two mismatc
 
 ## Evidence
 
-Merged in #63 (2c12c1a) on 2026-11-29; the description was changed the same day.
+Merged in #63 (2c12c1a) on 2026-11-29 (UTC); the description was changed while #63 was open.

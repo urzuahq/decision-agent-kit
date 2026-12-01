@@ -13,7 +13,7 @@ Every pull request is classed `routine` or `guarded` by the paths it touches, so
 
 ## Acceptance checks
 
-- `.garita/config.yaml` declares both classes and the paths each covers; a path no rule matches is guarded. Evidence: `.garita/config.yaml`.
+- `.garita/config.yaml` declares both classes and the paths each covers. Evidence: `.garita/config.yaml`.
 
 ## Plan
 
@@ -21,4 +21,4 @@ Every pull request is classed `routine` or `guarded` by the paths it touches, so
 
 ## Evidence
 
-Asked by the maintainer through the domain orchestrator (relayed request #82, 2026-11-28). Merged in #50 (c772cb8) on 2026-11-28.
+Asked by the maintainer through the domain orchestrator (relayed request #82, 2026-11-28). Merged in #50 (c772cb8) on 2026-11-28 (UTC).

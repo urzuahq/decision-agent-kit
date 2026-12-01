@@ -21,4 +21,4 @@ Dependency updates opened by Renovate are merged once their checks pass, so the 
 
 ## Evidence
 
-Asked by the maintainer through the domain orchestrator (relayed requests #76 and #77, 2026-11-28). Merged in #14 (86b4444) and #15 (bfe7de6).
+Asked by the maintainer through the domain orchestrator (relayed requests #76 and #77, 2026-11-28 UTC). Merged in #14 (86b4444) and #15 (bfe7de6).

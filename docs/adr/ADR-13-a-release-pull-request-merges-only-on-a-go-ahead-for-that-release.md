@@ -9,7 +9,7 @@ Deciders: beauwilliams
 
 ## Context
 
-Agents open pull requests in this repository as the maintainer and merge routine ones themselves (TASK-30). A release pull request publishes a version people install, which an agent should not do on its own judgement. The maintainer set the release policy for this repository on 2026-11-28 (decision 179).
+Agents open pull requests in this repository as the maintainer and merge routine ones themselves after an independent review (TASK-30). A release pull request publishes a version people install, which an agent should not do on its own judgement. The maintainer set the release policy for this repository on 2026-11-28 (decision 179).
 
 ## Options considered
 
