@@ -1,0 +1,3 @@
+Read with `gh pr view` on 2026-12-01. The `checks` job runs the `fmt-check`, `lint`, `check` and `test` targets and the `records` job the record check, the parts of `make ci`; the `ci` job passes when they do.
+#14 Update dependency typescript-eslint to v8.73.0; merged 2026-11-28T22:46:44Z as 86b4444; checks: checks=SUCCESS, records=SUCCESS, workflow-lint=SUCCESS, ci=SUCCESS, CodeRabbit=SKIPPED
+#15 Update pnpm to v12.21.0; merged 2026-11-28T22:47:01Z as bfe7de6; checks: checks=SUCCESS, load=SUCCESS, records=SUCCESS, workflow-lint=SUCCESS, ci=SUCCESS, CodeRabbit=SKIPPED
