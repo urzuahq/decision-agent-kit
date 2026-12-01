@@ -183,8 +183,9 @@ skipped adds a `failed` line instead, and one with no summary messages writes no
 
 ```sh
 make install
-make ci        # format, lint, type-check, tests, decision records
-make replay    # replay recorded sessions through the stop check; ARGS=--ask sends them to the provider; add --provider jev or sage
+make hooks-install  # wire the git hooks that run the decision-record check
+make ci             # format, lint, type-check, tests, decision records
+make replay         # replay recorded sessions through the stop check; ARGS=--ask sends them to the provider; add --provider jev or sage
 ```
 
 Decisions are recorded in [`docs/adr/`](docs/adr/) and specifications in [`docs/spec/`](docs/spec/),
