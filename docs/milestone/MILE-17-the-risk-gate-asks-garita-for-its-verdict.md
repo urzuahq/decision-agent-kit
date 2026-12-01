@@ -4,17 +4,21 @@ Status: Planned
 Date: 2026-12-01
 Author: beauwilliams
 Epic: EPIC-4
+Depends-on: MILE-10
 ---
 # 17 — The risk gate asks garita for its verdict
 
 ## Outcome
 
-When the kit's hooks need a risk verdict on a command, they get it from garita instead of judging it themselves, so CI, pre-commit and the harness give the same answer for the same command.
+When the risk gate can't settle a command from facts in code, it takes the verdict from garita instead of asking a decision model itself, so the harness, CI and pre-commit give one answer for the same command.
 
-The org plan approved on 2026-12-01 puts garita between the harness and the tools, as the one verdict interface. The maintainer, on approving it: "I'm happy with the direction of everything."
+garita is the org's risk-classification tool; this repo already declares its classes in `.garita/config.yaml` (TASK-30). The org plan approved on 2026-12-01 makes it the one verdict interface between harnesses and tools. The maintainer, on approving it: "I'm happy with the direction of everything."
+
+EPIC-4 is Paused; this milestone starts when it resumes.
 
 ## Done means
 
-- The risk gate's hook calls garita for the verdict and keeps no risk rules of its own. Evidence: code in `src/features/risk-gate/` and a test that stubs garita.
-- When garita is unavailable or slow, the gate falls back to the harness's own prompt and never approves a command the harness would have asked about (ADR-4). Evidence: a test for each fallback.
-- A live session records garita's verdict for each judged command in the ledger. Evidence: the ledger file.
+- An ADR records the move from the gate's own decision-model questions to garita's verdict, and which checks stay in code (such as the read-only shortcut). Evidence: the ADR, Accepted.
+- For a command its code checks don't settle, the gate asks garita and acts on the answer. Evidence: code in `src/features/risk-gate/` and a test that stubs garita.
+- When garita errors or runs past the gate's time limit, the gate asks the person (ADR-4). Evidence: a test for each case.
+- A live session records garita's verdict for each judged command. Evidence: the ledger, committed under `docs/evidence/MILE-17/` with private text removed (ADR-8).
