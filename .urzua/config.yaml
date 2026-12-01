@@ -391,6 +391,9 @@ rules:
 authority:
   decider_table: base
   waivable: never
+  # Agents author pull requests as the urzuahq-agents App, so a decider's current approval is the
+  # evidence; the author alone would never be a decider.
+  evidence: [pr-author, pr-approver]
   deciders:
     maintainers:
       logins:
