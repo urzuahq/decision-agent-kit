@@ -1,4 +1,4 @@
 page:
   merge: true
   accept:
-    check: "urzua check {record}"
+    check: "urzua check --fail-on warning {record}"
