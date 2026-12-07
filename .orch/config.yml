@@ -3,3 +3,4 @@ page:
   apply: true
   accept:
     check: 'urzua check --fail-on warning {record}'
+    date: Accepted-on
