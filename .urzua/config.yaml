@@ -15,6 +15,7 @@ record_types:
     header_shape: yaml-frontmatter
     known_fields:
       - Supersedes
+      - Accepted-on
     pointer_fields:
       - name: Supersedes
         targets:
@@ -53,7 +54,9 @@ record_types:
       - Author
       - Stable-Id
     header_shape: yaml-frontmatter
-    known_fields: []
+    known_fields:
+      - Deciders
+      - Accepted-on
     relation_fields:
       date: Date
       author: Author
@@ -94,7 +97,9 @@ record_types:
       - Subject
       - Stable-Id
     header_shape: yaml-frontmatter
-    known_fields: []
+    known_fields:
+      - Deciders
+      - Accepted-on
     relation_fields:
       date: Date
       author: Author
