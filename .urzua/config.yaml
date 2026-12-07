@@ -412,9 +412,17 @@ authority:
         - Accepted
       by: maintainers
     - paths:
-        - .urzua/config.yaml
+        - .urzua
         - .claude
-        - .github/workflows
+        - .github
+        - .orch
+        - .garita
+        - .claude-plugin
+        - .codex-plugin
+        - package.json
+        - Makefile
+        - scripts
+        - renovate.json
       by: maintainers
 harness:
   outside_writes: shared
