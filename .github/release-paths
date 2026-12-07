@@ -1,0 +1,9 @@
+# Path prefixes whose change can alter what a user installs (ADR-14).
+# A pull request touching one adds a .changeset/*.md fragment or carries
+# the no-changeset label.
+.claude-plugin/
+.codex-plugin/
+cli/
+hooks/
+src/
+skills/
