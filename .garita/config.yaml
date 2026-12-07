@@ -3,7 +3,8 @@ schema_version: 1
 risk:
   classes:
     - { name: routine, approvals: 0 }
-    - { name: guarded, approvals: 1 }
+    - { name: guarded, approvals: 0 }
+    - { name: protected, approvals: 1 }
   match:
     - paths:
         - 'docs/**'
@@ -17,30 +18,33 @@ risk:
         - 'skills/**'
       class: routine
     - paths:
-        - '.github/**'
-        - 'Makefile'
-        - 'scripts/**'
         - 'eslint.config.js'
         - 'tsconfig.json'
         - 'tsconfig.hooks.json'
         - '.prettierrc.json'
         - '.prettierignore'
-        - '.claude-plugin/**'
-        - '.codex-plugin/**'
-        - 'package.json'
         - 'pnpm-lock.yaml'
         - 'pnpm-workspace.yaml'
         - '.nvmrc'
-        - 'renovate.json'
         - 'hooks/**'
         - 'cli/hook.ts'
         - 'src/decision/**'
         - 'src/core/redact.ts'
-        - '.urzua/**'
-        - '.claude/**'
         - 'AGENTS.md'
         - 'CLAUDE.md'
         - '.gitignore'
         - 'LICENSE'
-        - '.orch/**'
       class: guarded
+    - paths:
+        - '.github/**'
+        - '.orch/**'
+        - '.garita/**'
+        - '.urzua/**'
+        - '.claude/**'
+        - '.claude-plugin/**'
+        - '.codex-plugin/**'
+        - 'package.json'
+        - 'Makefile'
+        - 'scripts/**'
+        - 'renovate.json'
+      class: protected

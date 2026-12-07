@@ -1,40 +1,12 @@
-*                       @beauwilliams
-*.md
-/docs/
-/src/
-/cli/
-/eval/
-/tests/
-/types/
-/examples/
-/skills/
+# Only protected paths need the maintainer's review; everything else merges on checks, garita and an independent review (decision 1064).
 /.github/               @beauwilliams
-/Makefile               @beauwilliams
-/scripts/               @beauwilliams
-/eslint.config.js       @beauwilliams
-/tsconfig.json          @beauwilliams
-/tsconfig.hooks.json    @beauwilliams
-/.prettierrc.json       @beauwilliams
-/.prettierignore        @beauwilliams
+/.orch/                 @beauwilliams
+/.garita/               @beauwilliams
+/.urzua/                @beauwilliams
+/.claude/               @beauwilliams
 /.claude-plugin/        @beauwilliams
 /.codex-plugin/         @beauwilliams
 /package.json           @beauwilliams
-/pnpm-lock.yaml         @beauwilliams
-/pnpm-workspace.yaml    @beauwilliams
-/.nvmrc                 @beauwilliams
+/Makefile               @beauwilliams
+/scripts/               @beauwilliams
 /renovate.json          @beauwilliams
-/hooks/                 @beauwilliams
-/cli/hook.ts            @beauwilliams
-/src/decision/          @beauwilliams
-/src/core/redact.ts     @beauwilliams
-/.urzua/                @beauwilliams
-/.claude/               @beauwilliams
-/AGENTS.md              @beauwilliams
-/CLAUDE.md              @beauwilliams
-/.gitignore             @beauwilliams
-/LICENSE                @beauwilliams
-/.garita/               @beauwilliams
-*.tla                   @beauwilliams
-*.TLA                   @beauwilliams
-*.qnt                   @beauwilliams
-*.QNT                   @beauwilliams
