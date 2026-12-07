@@ -4,6 +4,9 @@
     "name": "urzuahq",
     "url": "https://github.com/urzuahq"
   },
+  "metadata": {
+    "description": "Decision-model checks for coding sessions."
+  },
   "plugins": [
     {
       "name": "decision-agent-kit",

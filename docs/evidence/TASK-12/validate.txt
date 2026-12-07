@@ -1,0 +1,649 @@
+# claude plugin validate ., Claude Code 2.1.329
+# Paths shown as <repo>. Run before and after the icon and marketplace description were added.
+
+## Before (commit 69fea99, no icon, no marketplace description)
+$ claude plugin validate .
+Validating marketplace manifest: <repo>/.claude-plugin/marketplace.json
+
+⚠ Found 1 warning:
+
+  ❯ description: No marketplace description provided. Adding a description helps users understand what this marketplace offers
+
+Validating plugin: <repo>/CLAUDE.md
+
+⚠ Found 1 warning:
+
+  ❯ root: CLAUDE.md at the plugin root is not loaded as project context. To ship context with your plugin, use a skill (skills/<name>/SKILL.md) instead.
+
+Validating hooks: <repo>/hooks/hooks.json
+
+  ❯ ./register.ts hooks: session.start, command.run{command=decisions}, session.compact, turn.complete
+  ❯ ./register.ts answers its own command: command.run{command=decisions}
+  ❯ ./register.ts gating hook without .catch: session.compact
+  ❯ ./register.ts calls: $.clock.sleep, $.command.register, $.env.get (via kitPath, ledgerPath, readKeyVariable), $.fs.exists (via appendTrial, readLedger, readTrial, record, takeSlot), $.fs.read (via appendTrial, readLedger, readTrial, record, takeSlot), $.fs.write (via appendTrial, record, takeSlot), $.http.fetch, $.process.run (via lookupKey), $.session.cwd, $.session.id, $.session.messages, $.ui.log, $.ui.toast
+  ❯ ./register.ts env writes: nothing
+  ❯ ./register.ts env reads: HOME, JEV_API_KEY, LEVANTO_API_KEY, SUBQ_API_KEY
+
+Validating hooks: <repo>/cli/hook.ts
+
+⚠ Found 23 warnings:
+
+  ❯ line 1, column 26: error TS2591: Cannot find name 'node:child_process'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
+  ❯ line 2, column 80: error TS2591: Cannot find name 'node:fs'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
+  ❯ line 3, column 25: error TS2591: Cannot find name 'node:os'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
+  ❯ line 4, column 31: error TS2591: Cannot find name 'node:path'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
+  ❯ line 5, column 41: error TS2591: Cannot find name 'node:timers/promises'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
+  ❯ line 7, column 41: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+  ❯ line 8, column 33: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+  ❯ line 9, column 27: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+  ❯ line 19, column 8: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+  ❯ line 20, column 63: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+  ❯ line 230, column 17: error TS2591: Cannot find name 'Buffer'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
+  ❯ line 231, column 29: error TS2591: Cannot find name 'process'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
+  ❯ line 231, column 65: error TS2591: Cannot find name 'Buffer'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
+  ❯ line 232, column 10: error TS2591: Cannot find name 'Buffer'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
+  ❯ line 235, column 24: error TS2503: Cannot find namespace 'NodeJS'.
+  ❯ line 243, column 26: error TS2304: Cannot find name 'fetch'.
+  ❯ line 254, column 66: error TS7006: Parameter 'error' implicitly has an 'any' type.
+  ❯ line 254, column 73: error TS7006: Parameter 'stdout' implicitly has an 'any' type.
+  ❯ line 267, column 12: error TS2591: Cannot find name 'process'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
+  ❯ line 280, column 15: error TS2591: Cannot find name 'process'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
+  ❯ line 281, column 15: error TS2591: Cannot find name 'process'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
+  ❯ line 283, column 3: error TS2591: Cannot find name 'process'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
+  ❯ line 286, column 17: error TS2339: Property 'main' does not exist on type 'ImportMeta'.
+
+Validating hooks: <repo>/eval/compaction-losses.ts
+
+⚠ Found 11 warnings:
+
+  ❯ line 1, column 43: error TS2591: Cannot find name 'node:fs'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
+  ❯ line 2, column 25: error TS2591: Cannot find name 'node:os'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
+  ❯ line 3, column 22: error TS2591: Cannot find name 'node:path'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
+  ❯ line 5, column 23: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+  ❯ line 147, column 14: error TS2591: Cannot find name 'process'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
+  ❯ line 149, column 59: error TS2591: Cannot find name 'process'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
+  ❯ line 150, column 16: error TS2591: Cannot find name 'process'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
+  ❯ line 151, column 47: error TS2591: Cannot find name 'process'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
+  ❯ line 178, column 3: error TS2584: Cannot find name 'console'. Do you need to change your target library? Try changing the 'lib' compiler option to include 'dom'.
+  ❯ line 181, column 17: error TS2339: Property 'url' does not exist on type 'ImportMeta'.
+  ❯ line 181, column 35: error TS2591: Cannot find name 'process'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
+
+Validating hooks: <repo>/eval/compaction-replay.ts
+
+⚠ Found 23 warnings:
+
+  ❯ line 1, column 69: error TS2591: Cannot find name 'node:fs'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
+  ❯ line 2, column 25: error TS2591: Cannot find name 'node:os'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
+  ❯ line 3, column 22: error TS2591: Cannot find name 'node:path'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
+  ❯ line 5, column 23: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+  ❯ line 6, column 32: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+  ❯ line 7, column 47: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+  ❯ line 11, column 8: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+  ❯ line 12, column 60: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+  ❯ line 13, column 39: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+  ❯ line 541, column 14: error TS2591: Cannot find name 'process'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
+  ❯ line 542, column 34: error TS2591: Cannot find name 'process'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
+  ❯ line 551, column 72: error TS7006: Parameter 'a' implicitly has an 'any' type.
+  ❯ line 551, column 75: error TS7006: Parameter 'b' implicitly has an 'any' type.
+  ❯ line 558, column 90: error TS7006: Parameter 'a' implicitly has an 'any' type.
+  ❯ line 558, column 93: error TS7006: Parameter 'b' implicitly has an 'any' type.
+  ❯ line 589, column 3: error TS2584: Cannot find name 'console'. Do you need to change your target library? Try changing the 'lib' compiler option to include 'dom'.
+  ❯ line 594, column 7: error TS2591: Cannot find name 'process'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
+  ❯ line 598, column 13: error TS7006: Parameter 'line' implicitly has an 'any' type.
+  ❯ line 612, column 7: error TS2591: Cannot find name 'process'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
+  ❯ line 616, column 13: error TS7006: Parameter 'line' implicitly has an 'any' type.
+  ❯ line 645, column 5: error TS2584: Cannot find name 'console'. Do you need to change your target library? Try changing the 'lib' compiler option to include 'dom'.
+  ❯ line 665, column 17: error TS2339: Property 'url' does not exist on type 'ImportMeta'.
+  ❯ line 665, column 35: error TS2591: Cannot find name 'process'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
+
+Validating hooks: <repo>/eval/trim-measure.ts
+
+⚠ Found 1 warning:
+
+  ❯ line 1, column 23: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+
+Validating hooks: <repo>/hooks/register.ts
+
+⚠ Found 6 warnings:
+
+  ❯ line 3, column 41: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+  ❯ line 4, column 48: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+  ❯ line 9, column 8: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+  ❯ line 17, column 8: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+  ❯ line 28, column 8: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+  ❯ line 40, column 8: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+
+Validating hooks: <repo>/src/features/compaction/compaction.ts
+
+⚠ Found 3 warnings:
+
+  ❯ line 1, column 23: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+  ❯ line 2, column 32: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+  ❯ line 3, column 41: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+
+Validating hooks: <repo>/src/features/risk-gate/gate.ts
+
+⚠ Found 2 warnings:
+
+  ❯ line 1, column 32: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+  ❯ line 2, column 25: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+
+Validating hooks: <repo>/src/features/stop-check/check.ts
+
+⚠ Found 4 warnings:
+
+  ❯ line 1, column 32: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+  ❯ line 2, column 39: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+  ❯ line 4, column 44: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+  ❯ line 12, column 8: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+
+Validating hooks: <repo>/src/features/trim/trim.ts
+
+⚠ Found 2 warnings:
+
+  ❯ line 1, column 32: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+  ❯ line 2, column 25: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+
+Validating hooks: <repo>/tests/cli-hook.test.ts
+
+⚠ Found 12 warnings:
+
+  ❯ line 1, column 86: error TS2591: Cannot find name 'node:fs'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
+  ❯ line 2, column 24: error TS2591: Cannot find name 'node:os'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
+  ❯ line 3, column 22: error TS2591: Cannot find name 'node:path'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
+  ❯ line 5, column 61: error TS2307: Cannot find module 'vitest' or its corresponding type declarations.
+  ❯ line 7, column 59: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+  ❯ line 8, column 35: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+  ❯ line 12, column 66: error TS2339: Property 'url' does not exist on type 'ImportMeta'.
+  ❯ line 68, column 15: error TS7006: Parameter 'line' implicitly has an 'any' type.
+  ❯ line 74, column 14: error TS7006: Parameter 'entry' implicitly has an 'any' type.
+  ❯ line 75, column 11: error TS7006: Parameter 'entry' implicitly has an 'any' type.
+  ❯ line 234, column 82: error TS7006: Parameter 'id' implicitly has an 'any' type.
+  ❯ line 243, column 12: error TS7006: Parameter 'input' implicitly has an 'any' type.
+
+Validating hooks: <repo>/tests/client.test.ts
+
+⚠ Found 3 warnings:
+
+  ❯ line 1, column 38: error TS2307: Cannot find module 'vitest' or its corresponding type declarations.
+  ❯ line 9, column 8: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+  ❯ line 10, column 27: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+
+Validating hooks: <repo>/tests/compaction-hook.test.ts
+
+⚠ Found 6 warnings:
+
+  ❯ line 1, column 42: error TS2307: Cannot find module 'vitest' or its corresponding type declarations.
+  ❯ line 9, column 8: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+  ❯ line 16, column 8: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+  ❯ line 311, column 32: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+  ❯ line 1009, column 32: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+  ❯ line 1152, column 32: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+
+Validating hooks: <repo>/tests/compaction-losses.test.ts
+
+⚠ Found 2 warnings:
+
+  ❯ line 1, column 38: error TS2307: Cannot find module 'vitest' or its corresponding type declarations.
+  ❯ line 3, column 24: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+
+Validating hooks: <repo>/tests/compaction-replay.test.ts
+
+⚠ Found 3 warnings:
+
+  ❯ line 1, column 38: error TS2307: Cannot find module 'vitest' or its corresponding type declarations.
+  ❯ line 3, column 24: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+  ❯ line 12, column 8: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+
+Validating hooks: <repo>/tests/compaction.test.ts
+
+⚠ Found 3 warnings:
+
+  ❯ line 1, column 38: error TS2307: Cannot find module 'vitest' or its corresponding type declarations.
+  ❯ line 3, column 23: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+  ❯ line 13, column 8: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+
+Validating hooks: <repo>/tests/ledger.test.ts
+
+⚠ Found 2 warnings:
+
+  ❯ line 1, column 38: error TS2307: Cannot find module 'vitest' or its corresponding type declarations.
+  ❯ line 9, column 8: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+
+Validating hooks: <repo>/tests/manifests.test.ts
+
+⚠ Found 5 warnings:
+
+  ❯ line 1, column 42: error TS2591: Cannot find name 'node:fs'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
+  ❯ line 3, column 38: error TS2307: Cannot find module 'vitest' or its corresponding type declarations.
+  ❯ line 6, column 68: error TS2339: Property 'url' does not exist on type 'ImportMeta'.
+  ❯ line 32, column 74: error TS2339: Property 'url' does not exist on type 'ImportMeta'.
+  ❯ line 48, column 61: error TS2339: Property 'url' does not exist on type 'ImportMeta'.
+
+Validating hooks: <repo>/tests/providers.test.ts
+
+⚠ Found 9 warnings:
+
+  ❯ line 1, column 38: error TS2307: Cannot find module 'vitest' or its corresponding type declarations.
+  ❯ line 3, column 41: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+  ❯ line 4, column 51: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+  ❯ line 5, column 43: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+  ❯ line 6, column 32: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+  ❯ line 14, column 64: error TS7006: Parameter 'id' implicitly has an 'any' type.
+  ❯ line 14, column 68: error TS7006: Parameter 'url' implicitly has an 'any' type.
+  ❯ line 14, column 73: error TS7006: Parameter 'model' implicitly has an 'any' type.
+  ❯ line 14, column 80: error TS7006: Parameter 'keyVariable' implicitly has an 'any' type.
+
+Validating hooks: <repo>/tests/redact.test.ts
+
+⚠ Found 2 warnings:
+
+  ❯ line 1, column 38: error TS2307: Cannot find module 'vitest' or its corresponding type declarations.
+  ❯ line 3, column 32: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+
+Validating hooks: <repo>/tests/replay.test.ts
+
+⚠ Found 3 warnings:
+
+  ❯ line 1, column 38: error TS2307: Cannot find module 'vitest' or its corresponding type declarations.
+  ❯ line 3, column 34: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+  ❯ line 4, column 30: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+
+Validating hooks: <repo>/tests/risk-gate.test.ts
+
+⚠ Found 5 warnings:
+
+  ❯ line 1, column 38: error TS2307: Cannot find module 'vitest' or its corresponding type declarations.
+  ❯ line 10, column 8: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+  ❯ line 45, column 27: error TS7006: Parameter 'command' implicitly has an 'any' type.
+  ❯ line 61, column 31: error TS7006: Parameter 'command' implicitly has an 'any' type.
+  ❯ line 99, column 61: error TS7006: Parameter 'answers' implicitly has an 'any' type.
+
+Validating hooks: <repo>/tests/stop-check.test.ts
+
+⚠ Found 10 warnings:
+
+  ❯ line 1, column 38: error TS2307: Cannot find module 'vitest' or its corresponding type declarations.
+  ❯ line 5, column 27: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+  ❯ line 6, column 31: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+  ❯ line 13, column 8: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+  ❯ line 88, column 6: error TS7006: Parameter 'command' implicitly has an 'any' type.
+  ❯ line 91, column 88: error TS7006: Parameter 'command' implicitly has an 'any' type.
+  ❯ line 238, column 31: error TS7006: Parameter 'command' implicitly has an 'any' type.
+  ❯ line 251, column 39: error TS7006: Parameter 'command' implicitly has an 'any' type.
+  ❯ line 467, column 13: error TS7006: Parameter 'command' implicitly has an 'any' type.
+  ❯ line 467, column 22: error TS7006: Parameter 'hidden' implicitly has an 'any' type.
+
+Validating hooks: <repo>/tests/tokens.test.ts
+
+⚠ Found 2 warnings:
+
+  ❯ line 1, column 38: error TS2307: Cannot find module 'vitest' or its corresponding type declarations.
+  ❯ line 3, column 68: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+
+Validating hooks: <repo>/tests/transcript.test.ts
+
+⚠ Found 2 warnings:
+
+  ❯ line 1, column 38: error TS2307: Cannot find module 'vitest' or its corresponding type declarations.
+  ❯ line 3, column 70: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+
+Validating hooks: <repo>/tests/trim-eval.test.ts
+
+⚠ Found 2 warnings:
+
+  ❯ line 1, column 38: error TS2307: Cannot find module 'vitest' or its corresponding type declarations.
+  ❯ line 3, column 74: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+
+Validating hooks: <repo>/tests/trim.test.ts
+
+⚠ Found 3 warnings:
+
+  ❯ line 1, column 38: error TS2307: Cannot find module 'vitest' or its corresponding type declarations.
+  ❯ line 11, column 8: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+  ❯ line 76, column 88: error TS7006: Parameter 'name' implicitly has an 'any' type.
+
+Provides:
+
+  ❯ modules: hooks/register.ts
+  ❯ skills: decision-agent-kit:setup-decision-agent-kit
+
+Hosts not read for: modules (1), skills (1)
+Hosts not declared: list what these parts reach under "network.hosts" in plugin.json
+
+Plugin directory checks for <repo>. The plugin directory is the catalog that plugins are submitted to; this is a subset of what it runs.
+
+⚠ Found 1 plugin directory warning:
+
+  ❯ .claude-plugin/plugin.json icon: No icon (ICON_MISSING). No icon found in the plugin. The validator looked for `icon` in plugin.json and for a file at .claude-plugin/icon.png or .svg, assets/icon.png or .svg, or a similar path.
+    Fix: Add a square PNG to the plugin folder at .claude-plugin/icon.png, or set `icon` in plugin.json to the path of a square PNG or JPEG in the plugin: 512 to 2048 px on each side, under 2 MB. SVG and WebP are not accepted. That file may become the listing icon only once: the first time the plugin is saved or submitted in the developer portal. Adding or changing it later does not change the icon.
+
+About these checks:
+
+  ❯ This folder also holds a marketplace manifest. The plugin directory treats such a folder as a plugin, so these checks cover only the plugin in this folder. To check another plugin that the marketplace lists, run validate on that plugin's folder.
+  ❯ hooks/hooks.json names a hooks module (a code file listed under `modules`). The plugin directory has rules of its own for such code, and these checks apply none of them, so passing here does not mean the directory accepts the plugin. The developer portal's own validation applies those rules.
+
+These plugin directory checks do not change the result below.
+
+The directory also runs a safety scan and a policy review that this command does not.
+
+✔ Validation passed with warnings
+
+## After (commit 69fea99 plus this change)
+$ claude plugin validate .
+Validating marketplace manifest: <repo>/.claude-plugin/marketplace.json
+
+Validating plugin: <repo>/CLAUDE.md
+
+⚠ Found 1 warning:
+
+  ❯ root: CLAUDE.md at the plugin root is not loaded as project context. To ship context with your plugin, use a skill (skills/<name>/SKILL.md) instead.
+
+Validating hooks: <repo>/hooks/hooks.json
+
+  ❯ ./register.ts hooks: session.start, command.run{command=decisions}, session.compact, turn.complete
+  ❯ ./register.ts answers its own command: command.run{command=decisions}
+  ❯ ./register.ts gating hook without .catch: session.compact
+  ❯ ./register.ts calls: $.clock.sleep, $.command.register, $.env.get (via kitPath, ledgerPath, readKeyVariable), $.fs.exists (via appendTrial, readLedger, readTrial, record, takeSlot), $.fs.read (via appendTrial, readLedger, readTrial, record, takeSlot), $.fs.write (via appendTrial, record, takeSlot), $.http.fetch, $.process.run (via lookupKey), $.session.cwd, $.session.id, $.session.messages, $.ui.log, $.ui.toast
+  ❯ ./register.ts env writes: nothing
+  ❯ ./register.ts env reads: HOME, JEV_API_KEY, LEVANTO_API_KEY, SUBQ_API_KEY
+
+Validating hooks: <repo>/cli/hook.ts
+
+⚠ Found 23 warnings:
+
+  ❯ line 1, column 26: error TS2591: Cannot find name 'node:child_process'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
+  ❯ line 2, column 80: error TS2591: Cannot find name 'node:fs'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
+  ❯ line 3, column 25: error TS2591: Cannot find name 'node:os'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
+  ❯ line 4, column 31: error TS2591: Cannot find name 'node:path'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
+  ❯ line 5, column 41: error TS2591: Cannot find name 'node:timers/promises'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
+  ❯ line 7, column 41: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+  ❯ line 8, column 33: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+  ❯ line 9, column 27: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+  ❯ line 19, column 8: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+  ❯ line 20, column 63: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+  ❯ line 230, column 17: error TS2591: Cannot find name 'Buffer'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
+  ❯ line 231, column 29: error TS2591: Cannot find name 'process'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
+  ❯ line 231, column 65: error TS2591: Cannot find name 'Buffer'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
+  ❯ line 232, column 10: error TS2591: Cannot find name 'Buffer'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
+  ❯ line 235, column 24: error TS2503: Cannot find namespace 'NodeJS'.
+  ❯ line 243, column 26: error TS2304: Cannot find name 'fetch'.
+  ❯ line 254, column 66: error TS7006: Parameter 'error' implicitly has an 'any' type.
+  ❯ line 254, column 73: error TS7006: Parameter 'stdout' implicitly has an 'any' type.
+  ❯ line 267, column 12: error TS2591: Cannot find name 'process'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
+  ❯ line 280, column 15: error TS2591: Cannot find name 'process'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
+  ❯ line 281, column 15: error TS2591: Cannot find name 'process'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
+  ❯ line 283, column 3: error TS2591: Cannot find name 'process'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
+  ❯ line 286, column 17: error TS2339: Property 'main' does not exist on type 'ImportMeta'.
+
+Validating hooks: <repo>/eval/compaction-losses.ts
+
+⚠ Found 11 warnings:
+
+  ❯ line 1, column 43: error TS2591: Cannot find name 'node:fs'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
+  ❯ line 2, column 25: error TS2591: Cannot find name 'node:os'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
+  ❯ line 3, column 22: error TS2591: Cannot find name 'node:path'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
+  ❯ line 5, column 23: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+  ❯ line 147, column 14: error TS2591: Cannot find name 'process'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
+  ❯ line 149, column 59: error TS2591: Cannot find name 'process'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
+  ❯ line 150, column 16: error TS2591: Cannot find name 'process'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
+  ❯ line 151, column 47: error TS2591: Cannot find name 'process'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
+  ❯ line 178, column 3: error TS2584: Cannot find name 'console'. Do you need to change your target library? Try changing the 'lib' compiler option to include 'dom'.
+  ❯ line 181, column 17: error TS2339: Property 'url' does not exist on type 'ImportMeta'.
+  ❯ line 181, column 35: error TS2591: Cannot find name 'process'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
+
+Validating hooks: <repo>/eval/compaction-replay.ts
+
+⚠ Found 23 warnings:
+
+  ❯ line 1, column 69: error TS2591: Cannot find name 'node:fs'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
+  ❯ line 2, column 25: error TS2591: Cannot find name 'node:os'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
+  ❯ line 3, column 22: error TS2591: Cannot find name 'node:path'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
+  ❯ line 5, column 23: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+  ❯ line 6, column 32: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+  ❯ line 7, column 47: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+  ❯ line 11, column 8: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+  ❯ line 12, column 60: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+  ❯ line 13, column 39: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+  ❯ line 541, column 14: error TS2591: Cannot find name 'process'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
+  ❯ line 542, column 34: error TS2591: Cannot find name 'process'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
+  ❯ line 551, column 72: error TS7006: Parameter 'a' implicitly has an 'any' type.
+  ❯ line 551, column 75: error TS7006: Parameter 'b' implicitly has an 'any' type.
+  ❯ line 558, column 90: error TS7006: Parameter 'a' implicitly has an 'any' type.
+  ❯ line 558, column 93: error TS7006: Parameter 'b' implicitly has an 'any' type.
+  ❯ line 589, column 3: error TS2584: Cannot find name 'console'. Do you need to change your target library? Try changing the 'lib' compiler option to include 'dom'.
+  ❯ line 594, column 7: error TS2591: Cannot find name 'process'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
+  ❯ line 598, column 13: error TS7006: Parameter 'line' implicitly has an 'any' type.
+  ❯ line 612, column 7: error TS2591: Cannot find name 'process'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
+  ❯ line 616, column 13: error TS7006: Parameter 'line' implicitly has an 'any' type.
+  ❯ line 645, column 5: error TS2584: Cannot find name 'console'. Do you need to change your target library? Try changing the 'lib' compiler option to include 'dom'.
+  ❯ line 665, column 17: error TS2339: Property 'url' does not exist on type 'ImportMeta'.
+  ❯ line 665, column 35: error TS2591: Cannot find name 'process'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
+
+Validating hooks: <repo>/eval/trim-measure.ts
+
+⚠ Found 1 warning:
+
+  ❯ line 1, column 23: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+
+Validating hooks: <repo>/hooks/register.ts
+
+⚠ Found 6 warnings:
+
+  ❯ line 3, column 41: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+  ❯ line 4, column 48: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+  ❯ line 9, column 8: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+  ❯ line 17, column 8: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+  ❯ line 28, column 8: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+  ❯ line 40, column 8: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+
+Validating hooks: <repo>/src/features/compaction/compaction.ts
+
+⚠ Found 3 warnings:
+
+  ❯ line 1, column 23: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+  ❯ line 2, column 32: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+  ❯ line 3, column 41: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+
+Validating hooks: <repo>/src/features/risk-gate/gate.ts
+
+⚠ Found 2 warnings:
+
+  ❯ line 1, column 32: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+  ❯ line 2, column 25: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+
+Validating hooks: <repo>/src/features/stop-check/check.ts
+
+⚠ Found 4 warnings:
+
+  ❯ line 1, column 32: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+  ❯ line 2, column 39: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+  ❯ line 4, column 44: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+  ❯ line 12, column 8: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+
+Validating hooks: <repo>/src/features/trim/trim.ts
+
+⚠ Found 2 warnings:
+
+  ❯ line 1, column 32: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+  ❯ line 2, column 25: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+
+Validating hooks: <repo>/tests/cli-hook.test.ts
+
+⚠ Found 12 warnings:
+
+  ❯ line 1, column 86: error TS2591: Cannot find name 'node:fs'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
+  ❯ line 2, column 24: error TS2591: Cannot find name 'node:os'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
+  ❯ line 3, column 22: error TS2591: Cannot find name 'node:path'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
+  ❯ line 5, column 61: error TS2307: Cannot find module 'vitest' or its corresponding type declarations.
+  ❯ line 7, column 59: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+  ❯ line 8, column 35: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+  ❯ line 12, column 66: error TS2339: Property 'url' does not exist on type 'ImportMeta'.
+  ❯ line 68, column 15: error TS7006: Parameter 'line' implicitly has an 'any' type.
+  ❯ line 74, column 14: error TS7006: Parameter 'entry' implicitly has an 'any' type.
+  ❯ line 75, column 11: error TS7006: Parameter 'entry' implicitly has an 'any' type.
+  ❯ line 234, column 82: error TS7006: Parameter 'id' implicitly has an 'any' type.
+  ❯ line 243, column 12: error TS7006: Parameter 'input' implicitly has an 'any' type.
+
+Validating hooks: <repo>/tests/client.test.ts
+
+⚠ Found 3 warnings:
+
+  ❯ line 1, column 38: error TS2307: Cannot find module 'vitest' or its corresponding type declarations.
+  ❯ line 9, column 8: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+  ❯ line 10, column 27: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+
+Validating hooks: <repo>/tests/compaction-hook.test.ts
+
+⚠ Found 6 warnings:
+
+  ❯ line 1, column 42: error TS2307: Cannot find module 'vitest' or its corresponding type declarations.
+  ❯ line 9, column 8: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+  ❯ line 16, column 8: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+  ❯ line 311, column 32: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+  ❯ line 1009, column 32: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+  ❯ line 1152, column 32: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+
+Validating hooks: <repo>/tests/compaction-losses.test.ts
+
+⚠ Found 2 warnings:
+
+  ❯ line 1, column 38: error TS2307: Cannot find module 'vitest' or its corresponding type declarations.
+  ❯ line 3, column 24: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+
+Validating hooks: <repo>/tests/compaction-replay.test.ts
+
+⚠ Found 3 warnings:
+
+  ❯ line 1, column 38: error TS2307: Cannot find module 'vitest' or its corresponding type declarations.
+  ❯ line 3, column 24: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+  ❯ line 12, column 8: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+
+Validating hooks: <repo>/tests/compaction.test.ts
+
+⚠ Found 3 warnings:
+
+  ❯ line 1, column 38: error TS2307: Cannot find module 'vitest' or its corresponding type declarations.
+  ❯ line 3, column 23: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+  ❯ line 13, column 8: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+
+Validating hooks: <repo>/tests/ledger.test.ts
+
+⚠ Found 2 warnings:
+
+  ❯ line 1, column 38: error TS2307: Cannot find module 'vitest' or its corresponding type declarations.
+  ❯ line 9, column 8: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+
+Validating hooks: <repo>/tests/manifests.test.ts
+
+⚠ Found 5 warnings:
+
+  ❯ line 1, column 42: error TS2591: Cannot find name 'node:fs'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
+  ❯ line 3, column 38: error TS2307: Cannot find module 'vitest' or its corresponding type declarations.
+  ❯ line 6, column 68: error TS2339: Property 'url' does not exist on type 'ImportMeta'.
+  ❯ line 32, column 74: error TS2339: Property 'url' does not exist on type 'ImportMeta'.
+  ❯ line 48, column 61: error TS2339: Property 'url' does not exist on type 'ImportMeta'.
+
+Validating hooks: <repo>/tests/providers.test.ts
+
+⚠ Found 9 warnings:
+
+  ❯ line 1, column 38: error TS2307: Cannot find module 'vitest' or its corresponding type declarations.
+  ❯ line 3, column 41: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+  ❯ line 4, column 51: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+  ❯ line 5, column 43: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+  ❯ line 6, column 32: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+  ❯ line 14, column 64: error TS7006: Parameter 'id' implicitly has an 'any' type.
+  ❯ line 14, column 68: error TS7006: Parameter 'url' implicitly has an 'any' type.
+  ❯ line 14, column 73: error TS7006: Parameter 'model' implicitly has an 'any' type.
+  ❯ line 14, column 80: error TS7006: Parameter 'keyVariable' implicitly has an 'any' type.
+
+Validating hooks: <repo>/tests/redact.test.ts
+
+⚠ Found 2 warnings:
+
+  ❯ line 1, column 38: error TS2307: Cannot find module 'vitest' or its corresponding type declarations.
+  ❯ line 3, column 32: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+
+Validating hooks: <repo>/tests/replay.test.ts
+
+⚠ Found 3 warnings:
+
+  ❯ line 1, column 38: error TS2307: Cannot find module 'vitest' or its corresponding type declarations.
+  ❯ line 3, column 34: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+  ❯ line 4, column 30: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+
+Validating hooks: <repo>/tests/risk-gate.test.ts
+
+⚠ Found 5 warnings:
+
+  ❯ line 1, column 38: error TS2307: Cannot find module 'vitest' or its corresponding type declarations.
+  ❯ line 10, column 8: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+  ❯ line 45, column 27: error TS7006: Parameter 'command' implicitly has an 'any' type.
+  ❯ line 61, column 31: error TS7006: Parameter 'command' implicitly has an 'any' type.
+  ❯ line 99, column 61: error TS7006: Parameter 'answers' implicitly has an 'any' type.
+
+Validating hooks: <repo>/tests/stop-check.test.ts
+
+⚠ Found 10 warnings:
+
+  ❯ line 1, column 38: error TS2307: Cannot find module 'vitest' or its corresponding type declarations.
+  ❯ line 5, column 27: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+  ❯ line 6, column 31: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+  ❯ line 13, column 8: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+  ❯ line 88, column 6: error TS7006: Parameter 'command' implicitly has an 'any' type.
+  ❯ line 91, column 88: error TS7006: Parameter 'command' implicitly has an 'any' type.
+  ❯ line 238, column 31: error TS7006: Parameter 'command' implicitly has an 'any' type.
+  ❯ line 251, column 39: error TS7006: Parameter 'command' implicitly has an 'any' type.
+  ❯ line 467, column 13: error TS7006: Parameter 'command' implicitly has an 'any' type.
+  ❯ line 467, column 22: error TS7006: Parameter 'hidden' implicitly has an 'any' type.
+
+Validating hooks: <repo>/tests/tokens.test.ts
+
+⚠ Found 2 warnings:
+
+  ❯ line 1, column 38: error TS2307: Cannot find module 'vitest' or its corresponding type declarations.
+  ❯ line 3, column 68: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+
+Validating hooks: <repo>/tests/transcript.test.ts
+
+⚠ Found 2 warnings:
+
+  ❯ line 1, column 38: error TS2307: Cannot find module 'vitest' or its corresponding type declarations.
+  ❯ line 3, column 70: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+
+Validating hooks: <repo>/tests/trim-eval.test.ts
+
+⚠ Found 2 warnings:
+
+  ❯ line 1, column 38: error TS2307: Cannot find module 'vitest' or its corresponding type declarations.
+  ❯ line 3, column 74: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+
+Validating hooks: <repo>/tests/trim.test.ts
+
+⚠ Found 3 warnings:
+
+  ❯ line 1, column 38: error TS2307: Cannot find module 'vitest' or its corresponding type declarations.
+  ❯ line 11, column 8: error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
+  ❯ line 76, column 88: error TS7006: Parameter 'name' implicitly has an 'any' type.
+
+Provides:
+
+  ❯ modules: hooks/register.ts
+  ❯ skills: decision-agent-kit:setup-decision-agent-kit
+
+Hosts not read for: modules (1), skills (1)
+Hosts not declared: list what these parts reach under "network.hosts" in plugin.json
+
+Plugin directory checks for <repo>. The plugin directory is the catalog that plugins are submitted to; this is a subset of what it runs.
+
+About these checks:
+
+  ❯ This folder also holds a marketplace manifest. The plugin directory treats such a folder as a plugin, so these checks cover only the plugin in this folder. To check another plugin that the marketplace lists, run validate on that plugin's folder.
+  ❯ hooks/hooks.json names a hooks module (a code file listed under `modules`). The plugin directory has rules of its own for such code, and these checks apply none of them, so passing here does not mean the directory accepts the plugin. The developer portal's own validation applies those rules.
+
+These checks found nothing to report in what they looked at. The notes above say what they did not look at or apply.
+
+The directory also runs a safety scan and a policy review that this command does not.
+
+✔ Validation passed with warnings
