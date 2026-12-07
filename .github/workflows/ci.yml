@@ -59,9 +59,23 @@ jobs:
           persist-credentials: false
       - uses: urzuahq/platform/ci/actions/workflow-lint@21886db0427ea52c580734377df87e3ee8f5cb36 # v0.6.0
 
+  changeset:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: urzuahq/platform/ci/actions/changeset@21886db0427ea52c580734377df87e3ee8f5cb36 # v0.6.0
+
   ci:
     name: ci
-    needs: [checks, records, workflow-lint]
+    needs: [checks, records, workflow-lint, changeset]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 2
@@ -69,3 +83,4 @@ jobs:
       - uses: urzuahq/platform/ci/actions/ci-gate@21886db0427ea52c580734377df87e3ee8f5cb36 # v0.6.0
         with:
           needs: ${{ toJSON(needs) }}
+          allow-skipped: changeset
