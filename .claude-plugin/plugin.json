@@ -6,6 +6,7 @@
     "name": "Beau Williams"
   },
   "license": "MIT",
+  "icon": "./.claude-plugin/icon.png",
   "userConfig": {
     "stopCheck": {
       "type": "string",

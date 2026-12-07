@@ -90,15 +90,24 @@ which is the data thresholds are tuned from.
 
 ## Setup: Claude Code
 
+In Claude Code, add this repository as a marketplace and install the plugin:
+
+```text
+/plugin marketplace add urzuahq/decision-agent-kit
+/plugin install decision-agent-kit@decision-agent-kit
+```
+
+From a shell, the same two steps are `claude plugin marketplace add urzuahq/decision-agent-kit` and
+`claude plugin install decision-agent-kit@decision-agent-kit`.
+
 Function hooks are early access in Claude Code, so they load only with a variable set:
 
 ```sh
-claude plugin marketplace add urzuahq/decision-agent-kit
-claude plugin install decision-agent-kit@decision-agent-kit
 export CLAUDE_CODE_ENABLE_FUNCTION_HOOKS=1
 ```
 
-The install has been run on Claude Code 2.1.323. The checks themselves have been run from a
+The marketplace install has been run on a clean profile with Claude Code 2.1.329, from GitHub and
+from a local path (`docs/evidence/TASK-12/install.txt`). The checks themselves have been run from a
 checkout (`claude --plugin-dir /path/to/decision-agent-kit`), not yet from a marketplace install.
 
 The `provider` option picks the decision model: `subq` (the default), `jev` or `sage`. Each

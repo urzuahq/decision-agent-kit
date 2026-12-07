@@ -1,0 +1,54 @@
+# Install on a clean profile, Claude Code 2.1.329
+# Each run uses an empty temp dir (~) as HOME and CLAUDE_CONFIG_DIR. The built-in directory marketplace is the only entry present at the start.
+# Run 1 adds the marketplace from the local checkout (<repo>), which includes this change.
+# Run 2 adds it from GitHub, which serves the manifest already on main (without the icon).
+
+## Run 1: local path
+
+$ export HOME=$(mktemp -d) CLAUDE_CONFIG_DIR=$HOME/.claude
+$ claude plugin list
+No plugins installed. Use `claude plugin install` to install a plugin.
+$ claude plugin marketplace add <repo>
+Adding marketplace…✔ Successfully added marketplace: decision-agent-kit (declared in user settings)
+$ claude plugin marketplace list
+Configured marketplaces:
+
+  ❯ anthropic-plugin-directory
+    Source: Built in (Anthropic Directory)
+
+  ❯ decision-agent-kit
+    Source: Folder (<repo>)
+
+$ claude plugin install decision-agent-kit@decision-agent-kit
+Installing plugin "decision-agent-kit@decision-agent-kit"...✔ Successfully installed plugin: decision-agent-kit@decision-agent-kit (scope: user)
+9 userConfig options not yet set — run /plugin configure decision-agent-kit@decision-agent-kit in Claude Code, or pass --config KEY=VALUE.
+$ claude plugin list
+Installed plugins:
+
+  ❯ decision-agent-kit@decision-agent-kit
+    Version: 0.1.0
+    Read from: <repo>
+    Scope: user
+    Status: ✔ enabled
+
+## Run 2: GitHub
+
+$ export HOME=$(mktemp -d) CLAUDE_CONFIG_DIR=$HOME/.claude
+$ claude plugin marketplace add urzuahq/decision-agent-kit
+Adding marketplace…SSH not configured, cloning via HTTPS: https://github.com/urzuahq/decision-agent-kit.git
+Refreshing marketplace cache (timeout: 120s)…
+Cloning repository (timeout: 120s): https://github.com/urzuahq/decision-agent-kit.git
+Clone complete, validating marketplace…
+Cleaning up old marketplace cache…
+✔ Successfully added marketplace: decision-agent-kit (declared in user settings)
+$ claude plugin install decision-agent-kit@decision-agent-kit
+Installing plugin "decision-agent-kit@decision-agent-kit"...✔ Successfully installed plugin: decision-agent-kit@decision-agent-kit (scope: user)
+9 userConfig options not yet set — run /plugin configure decision-agent-kit@decision-agent-kit in Claude Code, or pass --config KEY=VALUE.
+$ claude plugin list
+Installed plugins:
+
+  ❯ decision-agent-kit@decision-agent-kit
+    Version: 0.1.0
+    Scope: user
+    Status: ✔ enabled
+
