@@ -101,8 +101,8 @@ From a shell, the same two steps are `claude plugin marketplace add urzuahq/deci
 `claude plugin install decision-agent-kit@decision-agent-kit`.
 
 To pin a release, add the marketplace at its tag: `claude plugin marketplace add urzuahq/decision-agent-kit#vX.Y.Z`.
-An unpinned install follows the head of `main`, which may be ahead of the last release. No release
-is tagged yet, so there is no tag to pin to.
+An unpinned install follows the head of `main`, which may be ahead of the last release. The first
+release is `v0.1.0`; [`CHANGELOG.md`](CHANGELOG.md) says what each release holds.
 
 Function hooks are early access in Claude Code, so they load only with a variable set:
 
