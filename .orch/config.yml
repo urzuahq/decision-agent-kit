@@ -4,3 +4,9 @@ page:
   accept:
     check: 'urzua check --fail-on warning {record}'
     date: Accepted-on
+gates:
+  coderabbit-strict:
+    trigger: { mode: auto, comment: '@coderabbitai review', as: user }
+    result: { review_by: 'coderabbitai[bot]', unavailable_text: ['Rate limit exceeded'] }
+    when: { classes: [protected, guarded] }
+    unavailable: block
