@@ -1,0 +1,37 @@
+# Pinned install of v0.1.0 on a clean profile, 2026-12-09
+# HOME and CLAUDE_CONFIG_DIR are an empty temp dir; the built-in directory marketplace is the only entry at the start.
+# The marketplace is added from GitHub at the tag; the last command shows the commit the clone checked out.
+
+# claude 2.1.329 (Claude Code)
+$ claude plugin list
+No plugins installed. Use `claude plugin install` to install a plugin.
+$ claude plugin marketplace add urzuahq/decision-agent-kit#v0.1.0
+Adding marketplace…SSH not configured, cloning via HTTPS: https://github.com/urzuahq/decision-agent-kit.git
+Refreshing marketplace cache (timeout: 120s)…
+Cloning repository (timeout: 120s): https://github.com/urzuahq/decision-agent-kit.git (ref: v0.1.0)
+Clone complete, validating marketplace…
+Cleaning up old marketplace cache…
+✔ Successfully added marketplace: decision-agent-kit (declared in user settings)
+$ claude plugin marketplace list
+Configured marketplaces:
+
+  ❯ anthropic-plugin-directory
+    Source: Built in (Anthropic Directory)
+
+  ❯ decision-agent-kit
+    Source: GitHub (urzuahq/decision-agent-kit@v0.1.0)
+
+$ claude plugin install decision-agent-kit@decision-agent-kit
+Installing plugin "decision-agent-kit@decision-agent-kit"...✔ Successfully installed plugin: decision-agent-kit@decision-agent-kit (scope: user)
+9 userConfig options not yet set — run /plugin configure decision-agent-kit@decision-agent-kit in Claude Code, or pass --config KEY=VALUE.
+$ claude plugin list
+Installed plugins:
+
+  ❯ decision-agent-kit@decision-agent-kit
+    Version: 0.1.0
+    Scope: user
+    Status: ✔ enabled
+
+$ git -C <marketplace> rev-parse HEAD
+60e5b61179937f0267bb92a7154528f1965d5d45
+v0.1.0
