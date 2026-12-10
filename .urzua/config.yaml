@@ -417,14 +417,18 @@ authority:
         - Accepted
       by: maintainers
     - paths:
-        - .urzua
-        - .claude
         - .github
-        - .orch
         - .garita
-        - .claude-plugin
+        - .orch
+        - .podio
+        - .urzua/config.yaml
+        - .urzua/harness.lock
+        - .claude/settings.json
+        - .claude-plugin/plugin.json
+        - .claude-plugin/marketplace.json
         - .codex-plugin
         - package.json
+        - pnpm-workspace.yaml
         - Makefile
         - scripts
         - renovate.json
