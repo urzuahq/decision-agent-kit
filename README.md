@@ -71,14 +71,15 @@ anything.
 
 How often it was wrong on replayed sessions:
 
-| Finding                                     | Flagged with nothing wrong | Real cases missed |
-| ------------------------------------------- | -------------------------- | ----------------- |
-| Claims a change works, nothing was run      | 0 of 4                     | 0 of 8            |
-| Leaves work undone, nothing needed from you | 23 of 176 (13%)            | 11 of 26 (42%)    |
+| Finding                                     | Flagged when it shouldn't be | Real cases missed |
+| ------------------------------------------- | ---------------------------- | ----------------- |
+| Claims a change works, nothing was run      | 0 of 4                       | 0 of 8            |
+| Leaves work undone, nothing needed from you | 23 of 176 (13%)              | 11 of 26 (42%)    |
 
-Models labelled these turns, and no person has checked the labels yet. Many of the turns in the second
-row were picked because they were likely to hold undone work, so expect a different rate in everyday
-use. These rates are why the default is shadow mode.
+The first row is only 12 turns, too few to call it reliable. Models labelled these turns, and no
+person has checked the labels yet. Many of the turns in the second row were picked because they were
+likely to hold undone work, so expect a different rate in everyday use. These rates are why the
+default is shadow mode.
 
 ## Modes
 

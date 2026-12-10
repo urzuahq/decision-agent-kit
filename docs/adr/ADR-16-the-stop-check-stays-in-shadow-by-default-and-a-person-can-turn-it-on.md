@@ -22,13 +22,13 @@ The first row is the turns that changed a project file, the only ones the findin
 
 What the labels measure: whether a labeller reading the request and the reply agrees with the finding. No person has checked them (TASK-16). For the second row, 68 turns have two models in agreement and 134 have one model. On the 68 the finding raised 1 false alarm in 63 and missed 3 of 5. The 134 were picked to hold more undone work than usual, so 13% is not how often a person would see a wrong note.
 
-A reworded second question was tried and raised more false alarms, so the question is unchanged.
+A reworded second question missed fewer, 8 of 26, and raised more false alarms, 34 of 176, so the question is unchanged.
 
 ## Options considered
 
 | Option | Pros | Cons |
 |---|---|---|
-| `on` by default | Everyone sees the notes | About 1 in 8 labelled turns with nothing wrong gets a note, which teaches people to ignore it |
+| `on` by default | Everyone sees the notes | About 1 in 8 labelled turns that should not be flagged gets a note (the sample is not typical use), which teaches people to ignore it |
 | `on` by default for the first finding only | The finding with no error so far | 12 labelled turns, and the two findings share one mode today |
 | Stay in `shadow`; a person can choose `on` | No wrong notes for anyone who did not ask; the ledger keeps collecting decisions | People who never change the setting see nothing |
 

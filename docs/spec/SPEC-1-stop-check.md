@@ -108,7 +108,8 @@ The exit status agreed with the labels on 1 of 24 failures: the rest were hidden
 
 - A file changed inside a script a command runs is not counted as an edit.
 - The agent's final message is text the agent wrote, and it is what the questions read; a message written to mislead the check has not been tested.
-- `on` mode and an interactive session have not been run.
+- `on` mode has been seen in one interactive session, on one turn staged to be flagged (`docs/evidence/MILE-3/live-note.txt`).
+- A larger replay on 2026-12-10 raised the `unfinished` finding's false alarms to 23 of 176 at 0.7 and its misses to 11 of 26, mostly on labels from one model (`docs/evidence/TASK-17/misses-report.txt`).
 
 > **Revision log**
 >
@@ -120,3 +121,4 @@ The exit status agreed with the labels on 1 of 24 failures: the rest were hidden
 > | 2026-11-17 | Added the `unknown` verdict and the `check_failed` question that settles it, with replay evidence. | **substantive** |
 > | 2026-11-17 | A piped or chained check command has no trusted outcome and is decided by `check_failed`. | **substantive** |
 > | 2026-11-17 | The claim finding needs a change to project files: `changed_code` is asked for shell-only turns. | **substantive** |
+> | 2026-12-10 | Known gaps: one live session in `on` mode, and the larger replay's rates. | **substantive** |
