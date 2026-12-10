@@ -1,6 +1,6 @@
 {
   "name": "decision-agent-kit",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Decision-model checks for coding sessions, starting with a check that a finished turn is really finished. Works with SubQ Snap, TypeSafe Jev and Levanto Sage.",
   "author": {
     "name": "Beau Williams"

@@ -110,8 +110,8 @@ From a shell, the same two steps are `claude plugin marketplace add urzuahq/deci
 `claude plugin install decision-agent-kit@decision-agent-kit`.
 
 To pin a release, add the marketplace at its tag: `claude plugin marketplace add urzuahq/decision-agent-kit#vX.Y.Z`.
-An unpinned install follows the head of `main`, which may be ahead of the last release. The first
-release is `v0.1.0`; [`CHANGELOG.md`](CHANGELOG.md) says what each release holds.
+An unpinned install follows the head of `main`, which may be ahead of the last release. The latest
+release is `v0.2.0`; [`CHANGELOG.md`](CHANGELOG.md) says what each release holds.
 
 Function hooks are early access in Claude Code, so they load only with a variable set:
 
@@ -183,6 +183,10 @@ Claude Code any check run behind a pipe, `;`, `||` or a new line, where the exit
 the check's. Credential-shaped text is replaced before sending; a secret with no
 recognisable shape is not caught. List a directory in `disabledPaths` and sessions started under it
 send nothing. The ledger records which provider and model each decision used.
+
+The judge (`cli/judge.ts`) runs only when someone or a CI job calls it. It sends the change's paths,
+line counts and diff, and the risk class when one is given. Paths and diff are redacted in the same
+way, and the diff is capped. `disabledPaths` does not apply to it.
 
 Compaction sends nothing to any provider. At each compaction in Claude Code, the list of names to
 keep is chosen on the machine by rule; the compaction itself is unchanged, and the ledger records

@@ -5,6 +5,33 @@ adds them here under the new version (ADR-14).
 
 ## Unreleased
 
+## 0.2.0
+
+This release adds one command, the judge, and makes the Codex stop check run on Node 24.0 and 24.1.
+The plugin's stop check and compaction otherwise behave as they did in 0.1.0.
+
+- **Judge a git change.** `cli/judge.ts` asks SubQ Snap (the default) or Jev whether a change needs a
+  person before it merges. It is garita's System 1 check, and it can be run by hand from a checkout
+  of this repository. It needs `SUBQ_API_KEY`, `JEV_API_KEY` or `DECISION_AGENT_KIT_KEY_COMMAND`, and
+  it does not support Sage.
+- **Three ways to call it.** `node cli/judge.ts check --base <rev>` prints a garita report and exits
+  0 for a pass, 1 for a hold and 2 when it could not run. `node cli/judge.ts score --base <rev>`
+  prints the score garita reads from a System 1 check and exits 0 whatever the score, 2 when it
+  cannot score. `node cli/judge.ts describe` prints what the tool takes and returns, with no key,
+  repository or network. `--head` is `HEAD` when left out.
+- **Replay recorded changes.** `node cli/judge.ts --replay <file.jsonl>` judges each line and counts
+  how many it lets through and holds at thresholds 0.3, 0.5 and 0.7. It exits 0 when every line was
+  judged, whatever the scores, and 2 when a line could not be judged or the file holds none.
+- **Verdicts go stale when they should.** A verdict is pinned to the tree, the base commit, the
+  model, the question's version, the diff caps, the class and the threshold.
+- **Use it to observe, not to block.** On this repository's 97 merged changes SubQ Snap missed 10 of
+  the 24 that policy keeps with a person, at the default threshold of 0.5 (ADR-15). Jev has not been
+  called.
+- **Node 24.0 and 24.1.** There the Codex stop check printed nothing and never ran. It now runs.
+- **What leaves the machine.** Each run sends the change's paths, line counts and diff, and the risk
+  class when one is given, to the decision model's provider. Paths and diff are redacted by pattern,
+  and the diff is capped.
+
 ## 0.1.0
 
 The first tagged release. Its notes are written by hand from the closed milestones (ADR-14); later
