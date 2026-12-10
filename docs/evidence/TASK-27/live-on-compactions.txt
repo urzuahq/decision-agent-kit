@@ -2,7 +2,7 @@
 
 1. /decisions before: "Stop check is off"; "Compaction trial (ADR-12): 0 on, 0 shadow, 0 fallbacks"; "No stop criterion reached."
 2. Prompt: add a subtract function to the file. Done in one turn.
-3. /compact with the person's own text (89 characters). The compaction completed.
+3. /compact with the person's own text (86 characters). The compaction completed.
 4. /decisions after: "1 on, 0 shadow, 0 fallbacks; first on 2026-12-10"; "On summaries held 1 of 1 listed names (100%)"; "Median summary: on 2941, shadow none characters"; "No stop criterion reached."
 
 Trial file entry (compaction-trial.jsonl):
