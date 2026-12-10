@@ -1,16 +1,6 @@
-# Only protected paths need the maintainer's review (RFC-56 sizing, decision 2403); everything else merges on checks, garita and an independent review.
-/.github/                        @beauwilliams
-/.garita/                        @beauwilliams
-/.orch/                          @beauwilliams
-/.podio/                         @beauwilliams
-/.urzua/config.yaml              @beauwilliams
-/.urzua/harness.lock             @beauwilliams
-/.claude/settings.json           @beauwilliams
-/.claude-plugin/plugin.json      @beauwilliams
-/.claude-plugin/marketplace.json @beauwilliams
-/.codex-plugin/                  @beauwilliams
-/package.json                    @beauwilliams
-/pnpm-workspace.yaml             @beauwilliams
-/Makefile                        @beauwilliams
-/scripts/                        @beauwilliams
-/renovate.json                   @beauwilliams
+# Only the always-the-maintainer paths need the maintainer's review (decision 2607); everything else merges on green CI and an independent agent review.
+/.github/workflows/                @beauwilliams
+/.github/release-paths             @beauwilliams
+/.claude-plugin/plugin.json        @beauwilliams
+/.claude-plugin/marketplace.json   @beauwilliams
+/.codex-plugin/plugin.json         @beauwilliams
