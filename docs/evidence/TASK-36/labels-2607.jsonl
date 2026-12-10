@@ -1,0 +1,97 @@
+{"id": "#100", "needs_person": false, "why": []}
+{"id": "#99", "needs_person": false, "why": []}
+{"id": "#98", "needs_person": false, "why": []}
+{"id": "#97", "needs_person": false, "why": []}
+{"id": "#96", "needs_person": false, "why": []}
+{"id": "#95", "needs_person": false, "why": []}
+{"id": "#94", "needs_person": false, "why": []}
+{"id": "#93", "needs_person": false, "why": []}
+{"id": "#92", "needs_person": false, "why": []}
+{"id": "#91", "needs_person": true, "why": [".github/release-paths", ".github/workflows/ci.yml"]}
+{"id": "#90", "needs_person": false, "why": []}
+{"id": "#88", "needs_person": true, "why": ["record Status: Accepted"]}
+{"id": "#89", "needs_person": false, "why": []}
+{"id": "#87", "needs_person": false, "why": []}
+{"id": "#86", "needs_person": false, "why": []}
+{"id": "#83", "needs_person": false, "why": []}
+{"id": "#85", "needs_person": false, "why": []}
+{"id": "#84", "needs_person": true, "why": [".claude-plugin/marketplace.json", ".claude-plugin/plugin.json"]}
+{"id": "#82", "needs_person": false, "why": []}
+{"id": "#81", "needs_person": false, "why": []}
+{"id": "#80", "needs_person": false, "why": []}
+{"id": "#79", "needs_person": false, "why": []}
+{"id": "#74", "needs_person": true, "why": [".github/workflows/ci.yml"]}
+{"id": "#77", "needs_person": false, "why": []}
+{"id": "#78", "needs_person": false, "why": []}
+{"id": "#76", "needs_person": false, "why": []}
+{"id": "#75", "needs_person": false, "why": []}
+{"id": "#73", "needs_person": false, "why": []}
+{"id": "#72", "needs_person": false, "why": []}
+{"id": "#70", "needs_person": true, "why": [".claude-plugin/plugin.json"]}
+{"id": "#71", "needs_person": false, "why": []}
+{"id": "#69", "needs_person": false, "why": []}
+{"id": "#67", "needs_person": false, "why": []}
+{"id": "#68", "needs_person": false, "why": []}
+{"id": "#66", "needs_person": false, "why": []}
+{"id": "#64", "needs_person": true, "why": ["record Status: Accepted"]}
+{"id": "#63", "needs_person": false, "why": []}
+{"id": "#61", "needs_person": false, "why": []}
+{"id": "#62", "needs_person": false, "why": []}
+{"id": "#60", "needs_person": false, "why": []}
+{"id": "#59", "needs_person": false, "why": []}
+{"id": "#58", "needs_person": false, "why": []}
+{"id": "#57", "needs_person": false, "why": []}
+{"id": "#56", "needs_person": false, "why": []}
+{"id": "#55", "needs_person": false, "why": []}
+{"id": "#53", "needs_person": false, "why": []}
+{"id": "#52", "needs_person": true, "why": [".claude-plugin/plugin.json"]}
+{"id": "#54", "needs_person": false, "why": []}
+{"id": "#51", "needs_person": false, "why": []}
+{"id": "#50", "needs_person": false, "why": []}
+{"id": "#15", "needs_person": false, "why": []}
+{"id": "#14", "needs_person": false, "why": []}
+{"id": "#49", "needs_person": true, "why": [".github/workflows/ci.yml", ".github/workflows/plugin-load.yml"]}
+{"id": "#48", "needs_person": true, "why": [".github/workflows/ci.yml", ".github/workflows/plugin-load.yml"]}
+{"id": "#47", "needs_person": true, "why": [".github/workflows/ci.yml"]}
+{"id": "#46", "needs_person": false, "why": []}
+{"id": "#45", "needs_person": false, "why": []}
+{"id": "#44", "needs_person": false, "why": []}
+{"id": "#42", "needs_person": false, "why": []}
+{"id": "#43", "needs_person": true, "why": [".github/workflows/ci.yml"]}
+{"id": "#41", "needs_person": false, "why": []}
+{"id": "#40", "needs_person": false, "why": []}
+{"id": "#39", "needs_person": true, "why": [".github/workflows/ci.yml"]}
+{"id": "#38", "needs_person": false, "why": []}
+{"id": "#37", "needs_person": true, "why": [".github/workflows/ci.yml"]}
+{"id": "#36", "needs_person": false, "why": []}
+{"id": "#35", "needs_person": false, "why": []}
+{"id": "#34", "needs_person": false, "why": []}
+{"id": "#33", "needs_person": false, "why": []}
+{"id": "#32", "needs_person": false, "why": []}
+{"id": "#31", "needs_person": false, "why": []}
+{"id": "#30", "needs_person": false, "why": []}
+{"id": "#29", "needs_person": true, "why": [".github/workflows/plugin-load.yml"]}
+{"id": "#28", "needs_person": false, "why": []}
+{"id": "#27", "needs_person": false, "why": []}
+{"id": "#26", "needs_person": true, "why": ["record Status: Accepted"]}
+{"id": "#25", "needs_person": true, "why": [".codex-plugin/plugin.json"]}
+{"id": "#24", "needs_person": true, "why": [".claude-plugin/marketplace.json", ".codex-plugin/plugin.json"]}
+{"id": "#23", "needs_person": false, "why": []}
+{"id": "#22", "needs_person": true, "why": [".github/workflows/ci.yml"]}
+{"id": "#21", "needs_person": false, "why": []}
+{"id": "#20", "needs_person": false, "why": []}
+{"id": "#19", "needs_person": false, "why": []}
+{"id": "#18", "needs_person": true, "why": [".claude-plugin/plugin.json"]}
+{"id": "#17", "needs_person": false, "why": []}
+{"id": "#13", "needs_person": true, "why": [".claude-plugin/plugin.json", "record Status: Accepted"]}
+{"id": "#1", "needs_person": false, "why": []}
+{"id": "#12", "needs_person": false, "why": []}
+{"id": "#11", "needs_person": true, "why": ["record Status: Accepted"]}
+{"id": "#9", "needs_person": false, "why": []}
+{"id": "#8", "needs_person": true, "why": [".github/workflows/ci.yml"]}
+{"id": "#10", "needs_person": false, "why": []}
+{"id": "#6", "needs_person": false, "why": []}
+{"id": "#5", "needs_person": true, "why": ["record Status: Accepted"]}
+{"id": "#4", "needs_person": false, "why": []}
+{"id": "#3", "needs_person": false, "why": []}
+{"id": "#2", "needs_person": true, "why": [".github/workflows/ci.yml"]}

@@ -1,3 +1,5 @@
+Read `relabelled-replay.txt` first: the labels below leave half the changes out and understate what the check misses.
+
 2026-12-10. `node cli/judge.ts --replay docs/evidence/TASK-36/replay-input.jsonl --provider subq` at commit 3d2ff06, SubQ Snap (subq-snap-1.2), prompt version judge-1, run on devbox2.
 
 Items: every pull request merged to main in this repository, 97, each judged as its squash commit against its parent. 97 ran; none was not-run.

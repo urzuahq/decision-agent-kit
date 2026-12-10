@@ -1,9 +1,8 @@
 ---
 Stable-Id: 01M9G60M9CJRG096T9YG1Z0JNZ
-Status: Open
+Status: InProgress
 Kind: feature
 Milestone: MILE-18
-Depends-on: TASK-35
 Date: 2026-12-10
 Author: beauwilliams
 ---
@@ -15,18 +14,30 @@ Author: beauwilliams
 
 ## Acceptance checks
 
-- Each line of the file is `{id, base, head}`, or `{id, repo, base, head}`, and the mode writes one report line per item
-- The summary line gives let-through and held counts at 0.3, 0.5 and 0.7, and missed and wrongly held counts for items that carry a `needs_person` label
-- A line that cannot be read, a revision that does not resolve, or a missing key gives a `not-run` line and the run exits 2
+- Each line of the file is `{id, base, head}`, or `{id, repo, base, head}`, and the mode writes one report line per item — evidence: test:tests/judge.test.ts
+- The summary line gives let-through and held counts at 0.3, 0.5 and 0.7, and missed and wrongly held counts for items that carry a `needs_person` label — evidence: test:tests/judge.test.ts
+- A line that cannot be read, a revision that does not resolve, or a missing key gives a `not-run` line and the run exits 2 — evidence: test:tests/judge.test.ts
 - A set of recorded changes, each labelled by a person as needing a person or not, is replayed on SubQ Snap and on Jev, and the report is committed under `docs/evidence/TASK-36/` with private text removed
 - The threshold in ADR-15 is set from that report
 
 ## Plan
 
-- [x] Build the mode and test it with the provider stubbed. It has not been run live.
-- [ ] Choose and label the recorded changes.
-- [ ] Replay them on each provider, commit the report, and amend ADR-15's threshold from it.
+- [x] Build the mode and test it with the provider stubbed.
+- [x] Replay this repository's merged changes on SubQ Snap and commit the report.
+- [ ] Have a person label recorded changes.
+- [ ] Replay the labelled changes on Jev, and set ADR-15's threshold from the reports.
 
 ## Evidence
 
-2026-12-10. The first three checks are met by `cli/judge.ts` and `tests/judge.test.ts`; their evidence clauses are added when TASK-35 and this task move to InProgress. The mode has been tested with the provider stubbed and not run live.
+2026-12-10. SubQ Snap judged this repository's 97 merged changes. Labelled by what decision 2607 keeps with the maintainer, the check missed 10 of 24 at 0.5 and held 17 of the other 73 (`docs/evidence/TASK-36/relabelled-replay.txt`). The first labels, from each commit's own path classes, left 48 changes out and showed one miss (`docs/evidence/TASK-36/first-replay.txt`).
+
+Not covered: no person has labelled the changes, Jev has not been called, and the replay does not support a threshold, so ADR-15's 0.5 stays provisional.
+
+> **Revision log**
+>
+> | Date | Change | Class |
+> |---|---|---|
+> | 2026-12-10 | Initial record. | **structural** |
+> | 2026-12-10 | Checks met by the tests linked to them; the first SubQ replay and its relabelling recorded. | **structural** |
+> | 2026-12-10 | Removed `Depends-on: TASK-35`: the replay needed the command, which landed in #99; TASK-35 stays open only for the Jev call. | **structural** |
+> | 2026-12-10 | Tool-authored (by beauwilliams, identity: gh-verified, actor: agent): recomputed `Status` from `the Acceptance checks items (3 of 5 items resolved) computes to Verified` -- stated `Open` disagreed with the computed value `InProgress`. | **structural** |

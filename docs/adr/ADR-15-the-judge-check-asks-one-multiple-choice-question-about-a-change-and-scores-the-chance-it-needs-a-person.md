@@ -20,7 +20,7 @@ Change text is private text. ADR-5 redacts everything placed in a request's stat
 | Option | Pros | Cons |
 |---|---|---|
 | One `noul` yes/no question | The shape every other feature uses | One probability for one claim; a negated question reads badly for a gate |
-| One `choice` question with a "safe" and a "needs a person" option; the score is the probability of "needs a person" | One question, two named options that mirror the gate's two outcomes; the probabilities sum to one | The kit has not used `choice` before; the answer shape is assumed from ADR-7 and has not been called live |
+| One `choice` question with a "safe" and a "needs a person" option; the score is the probability of "needs a person" | One question, two named options that mirror the gate's two outcomes; the probabilities sum to one | The kit has not used `choice` before; the answer shape is confirmed live on SubQ Snap only |
 | Several questions (security, money, tests) combined by code | Each is easier to read and tune | More requests, a combination rule to invent, and no replay yet to say it helps |
 | Send the whole diff | Nothing hidden from the model | Large diffs exceed a provider's request limit (Jev's is 64,000 tokens) and carry more secrets out |
 
@@ -34,7 +34,9 @@ Change text is private text. ADR-5 redacts everything placed in a request's stat
 
 **Not-run.** A missing key, a provider error, an answer with no probability, a timeout (30 s), an unresolvable revision, an empty change or a usage error gives status `not-run`, no `verdict`, an `error` and `error_kinds`, and exits 2, as garita's native tools do. It never passes. The key is removed from any message.
 
-**The threshold.** Provisionally 0.5, set with `--threshold`. It is a placeholder, not a measurement: nothing has been replayed. `judge --replay` writes a report per recorded change and counts, at 0.3, 0.5 and 0.7, how many were let through, how many were held, and, for changes a person labelled, how many that needed a person were let through (missed) and how many that did not were held. The threshold is to be set from that report, and this record amended with the counts. A class that blocks on this check should wait for those counts (garita RFC-3, section 4); until then garita runs it in observe mode.
+**The threshold.** Provisionally 0.5, set with `--threshold`. It is a placeholder. The first replay, SubQ Snap over this repository's 97 merged changes, does not support a threshold: of the 24 changes that decision 2607 keeps with the maintainer, the check missed 10 at 0.3 and 0.5 and 12 at 0.7, with scores of 0.19 or less at 0.5 (`docs/evidence/TASK-36/relabelled-replay.txt`). `judge --replay` writes a report per recorded change and counts, at 0.3, 0.5 and 0.7, how many were let through, how many were held, and, for changes a person labelled, how many that needed a person were let through (missed) and how many that did not were held. The threshold is to be set from that report, and this record amended with the counts. A class that blocks on this check should wait for those counts (garita RFC-3, section 4); until then garita runs it in observe mode.
+
+**What it must not decide.** A change that policy always keeps with a person, such as a release manifest or a record moving to Accepted, is found by a fixed rule that runs before this check. A low score never releases one: the replay shows the model passing such changes with confidence.
 
 **What the verdict is pinned to.** `verdict.pin` is `sha256:` and the hash of the tree hash of `head`, the base commit, the provider's model id, the prompt version, the diff caps and the policy (the declared class and the threshold), in that order as JSON. `verdict.tree`, `verdict.model` and `verdict.prompt_version` repeat them. The prompt version, `judge-1`, covers the question, its options and the shape of the state; a test fails when the question text changes without a new version. The base commit is in the pin as well as the tree: the same head on another base is a different diff, so a different question. The diff caps are in it because they change what the model reads. `verdict.task` is null: no task is given to the check. `verdict.receipt` is null: garita writes the receipt. A change to any pinned part makes the pin differ, so garita can treat the verdict as stale.
 
@@ -45,8 +47,8 @@ Change text is private text. ADR-5 redacts everything placed in a request's stat
 ## Consequences
 
 - garita can run `node cli/judge.ts --base <rev> --head <rev>` and read one report; its exit code says pass, hold or not-run.
-- The check's quality is unknown until the replay runs. The 0.5 threshold and the 3,000 and 48,000 character caps are guesses.
-- A `choice` answer has not been called live on either provider. If its shape differs from what ADR-7 describes, the check reports `not-run` until the code is fixed; it does not pass.
+- On the first replay the check missed 10 of 24 changes the maintainer keeps. Its quality on the rest is unknown until a person labels them. The 0.5 threshold and the 3,000 and 48,000 character caps are guesses.
+- SubQ Snap answers a `choice` question in the shape ADR-7 describes. Jev has not been called; if its shape differs, the check reports `not-run` and does not pass.
 - A change to the question, its options or the state needs a new prompt version, which makes every earlier verdict stale.
 - Change text leaves the machine for a provider, redacted by pattern. A diff over the git output limit (64 MB) is `not-run`.
 - A replay label, `needs_person`, is an extra field on a replay line; the line shape `{id, base, head}` still works without it.
@@ -56,3 +58,4 @@ Change text is private text. ADR-5 redacts everything placed in a request's stat
 > | Date | Change | Class |
 > |---|---|---|
 > | 2026-12-10 | Initial record. | **structural** |
+> | 2026-12-10 | First SubQ replay recorded: no threshold is supported, and changes policy keeps with a person are found by a rule, not by this check. | **structural** |
