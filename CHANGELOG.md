@@ -7,8 +7,8 @@ adds them here under the new version (ADR-14).
 
 ## 0.2.0
 
-This release adds one command, the judge. The plugin's stop check and compaction behave as they did
-in 0.1.0.
+This release adds one command, the judge, and makes the Codex stop check run on Node 24.0 and 24.1.
+The plugin's stop check and compaction otherwise behave as they did in 0.1.0.
 
 - **Judge a git change.** `cli/judge.ts` asks SubQ Snap (the default) or Jev whether a change needs a
   person before it merges. It is garita's System 1 check, and it can be run by hand from a checkout
@@ -27,6 +27,7 @@ in 0.1.0.
 - **Use it to observe, not to block.** On this repository's 97 merged changes SubQ Snap missed 10 of
   the 24 that policy keeps with a person, at the default threshold of 0.5 (ADR-15). Jev has not been
   called.
+- **Node 24.0 and 24.1.** There the Codex stop check printed nothing and never ran. It now runs.
 - **What leaves the machine.** Each run sends the change's paths, line counts and diff, and the risk
   class when one is given, to the decision model's provider. Paths and diff are redacted by pattern,
   and the diff is capped.

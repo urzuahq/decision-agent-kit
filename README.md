@@ -186,7 +186,7 @@ send nothing. The ledger records which provider and model each decision used.
 
 The judge (`cli/judge.ts`) runs only when someone or a CI job calls it. It sends the change's paths,
 line counts and diff, and the risk class when one is given. Paths and diff are redacted in the same
-way, and the diff is capped.
+way, and the diff is capped. `disabledPaths` does not apply to it.
 
 Compaction sends nothing to any provider. At each compaction in Claude Code, the list of names to
 keep is chosen on the machine by rule; the compaction itself is unchanged, and the ledger records
