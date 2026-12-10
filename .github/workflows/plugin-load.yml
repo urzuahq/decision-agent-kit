@@ -16,7 +16,6 @@ on:
       - scripts/plugin-load-check.sh
       - .github/workflows/plugin-load.yml
     types: [opened, synchronize, reopened]
-  merge_group:
   push:
     branches: [main]
 
