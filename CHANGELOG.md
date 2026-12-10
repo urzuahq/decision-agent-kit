@@ -5,6 +5,28 @@ adds them here under the new version (ADR-14).
 
 ## Unreleased
 
+## 0.2.0
+
+This release adds one command, the judge. The plugin's stop check and compaction behave as they did
+in 0.1.0.
+
+- **Judge a git change.** `cli/judge.ts` asks a decision model whether a change needs a person
+  before it merges. It is garita's System 1 check, and it can be run by hand. `--replay <file.jsonl>`
+  judges recorded changes and counts how many it lets through and holds at thresholds 0.3, 0.5
+  and 0.7.
+- **Three ways to call it.** `judge check --base <rev>` prints a garita report and exits 0 for a
+  pass, 1 for a hold and 2 when it could not run. `judge score --base <rev>` prints the score garita
+  reads from a System 1 check and exits 0 whatever the score, 2 when it cannot score.
+  `judge describe` prints what the tool takes and returns, with no key, repository or network.
+  `--head` is `HEAD` when left out.
+- **Verdicts go stale when they should.** A verdict is pinned to the tree, the base commit, the
+  model, the question's version, the diff caps, the class and the threshold.
+- **Use it to observe, not to block.** On this repository's 97 merged changes SubQ Snap missed 10 of
+  the 24 that policy keeps with a person, at the default threshold of 0.5 (ADR-15). Jev has not been
+  called.
+- **What leaves the machine.** Each run sends the change's paths and its diff, capped and redacted by
+  pattern, to the decision model's provider.
+
 ## 0.1.0
 
 The first tagged release. Its notes are written by hand from the closed milestones (ADR-14); later
