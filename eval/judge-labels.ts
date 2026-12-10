@@ -3,6 +3,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } fr
 import { createServer, type IncomingMessage, type Server } from 'node:http';
 import { join, resolve } from 'node:path';
 
+import { isEntryPoint } from '../cli/entry.ts';
 import { createRedactor } from '../src/core/redact.ts';
 import { changeState, parseNumstat, type FileChange } from '../src/features/judge/change.ts';
 import { DEFAULT_THRESHOLD, SUMMARY_THRESHOLDS } from '../src/features/judge/judge.ts';
@@ -413,4 +414,4 @@ export function main(args: readonly string[]): void {
   }
 }
 
-if (import.meta.main) main(process.argv.slice(2));
+if (isEntryPoint(import.meta)) main(process.argv.slice(2));
