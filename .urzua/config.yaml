@@ -417,21 +417,11 @@ authority:
         - Accepted
       by: maintainers
     - paths:
-        - .github
-        - .garita
-        - .orch
-        - .podio
-        - .urzua/config.yaml
-        - .urzua/harness.lock
-        - .claude/settings.json
+        - .github/workflows
+        - .github/release-paths
         - .claude-plugin/plugin.json
         - .claude-plugin/marketplace.json
-        - .codex-plugin
-        - package.json
-        - pnpm-workspace.yaml
-        - Makefile
-        - scripts
-        - renovate.json
+        - .codex-plugin/plugin.json
       by: maintainers
 harness:
   outside_writes: shared

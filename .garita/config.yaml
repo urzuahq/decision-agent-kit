@@ -37,21 +37,24 @@ risk:
         - '.claude-plugin/icon.png'
         - '.claude-plugin/types/**'
         - '.urzua/templates/**'
-      class: guarded
-    - paths:
-        - '.github/**'
+        - '.github/CODEOWNERS'
         - '.garita/**'
         - '.orch/**'
         - '.podio/**'
         - '.urzua/config.yaml'
         - '.urzua/harness.lock'
         - '.claude/settings.json'
-        - '.claude-plugin/plugin.json'
-        - '.claude-plugin/marketplace.json'
-        - '.codex-plugin/**'
+        - '.codex-plugin/hooks.json'
         - 'package.json'
         - 'pnpm-workspace.yaml'
         - 'Makefile'
         - 'scripts/**'
         - 'renovate.json'
+      class: guarded
+    - paths:
+        - '.github/workflows/**'
+        - '.github/release-paths'
+        - '.claude-plugin/plugin.json'
+        - '.claude-plugin/marketplace.json'
+        - '.codex-plugin/plugin.json'
       class: protected
