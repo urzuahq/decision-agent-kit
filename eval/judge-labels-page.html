@@ -200,6 +200,7 @@
       let labels = {};
       let enough = 34;
       let at = 0;
+      let saving = false;
       let draft = { label: null, note: '' };
       const el = (id) => document.getElementById(id);
       const esc = (s) =>
@@ -301,12 +302,15 @@
       }
 
       async function saveAndNext() {
-        if (draft.label === null) return;
+        if (draft.label === null || saving) return;
+        saving = true;
         try {
           await save();
           move(1);
         } catch {
           alert('Could not save. Try again.');
+        } finally {
+          saving = false;
         }
       }
 
@@ -315,7 +319,9 @@
       el('prev').onclick = () => move(-1);
 
       document.addEventListener('keydown', (e) => {
-        if (e.metaKey || e.ctrlKey || e.altKey) return;
+        if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+        // Enter would also click whichever button still has focus.
+        if (e.key === 'Enter') e.preventDefault();
         if (e.target.id === 'note') {
           if (e.key === 'Enter') saveAndNext();
           return;
