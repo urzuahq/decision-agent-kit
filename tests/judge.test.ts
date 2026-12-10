@@ -1,8 +1,10 @@
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
+import { setTimeout as nodeSleep } from 'node:timers/promises';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
@@ -293,13 +295,37 @@ describe('judge', () => {
   it('reports not-run when the provider does not answer in time', async () => {
     const { base, head } = twoCommits();
     const hanging: Fetch = () => new Promise(() => {});
+    const started = Date.now();
     const { report, exitCode } = await judge(
       ['--base', base, '--head', head],
-      deps({ fetch: hanging, sleep: () => Promise.resolve() }),
+      deps({
+        fetch: hanging,
+        sleep: (ms, signal) => nodeSleep(ms, undefined, { signal }),
+        timeoutMs: 20,
+      }),
     );
     expect(exitCode).toBe(2);
-    expect(report).toMatchObject({ status: 'not-run', error: `timed out after ${TIMEOUT_MS} ms` });
+    expect(report).toMatchObject({ status: 'not-run', error: 'timed out after 20 ms' });
     expect(report).not.toHaveProperty('verdict');
+    expect(Date.now() - started).toBeLessThan(TIMEOUT_MS);
+  });
+
+  it('aborts the timer once the provider has answered', async () => {
+    const { base, head } = twoCommits();
+    const signals: (AbortSignal | undefined)[] = [];
+    const { exitCode } = await judge(
+      ['--base', base, '--head', head],
+      deps({
+        sleep: (ms, signal) => {
+          if (ms !== TIMEOUT_MS) return Promise.resolve();
+          signals.push(signal);
+          return nodeSleep(ms, undefined, { signal });
+        },
+      }),
+    );
+    expect(exitCode).toBe(0);
+    expect(signals).toHaveLength(1);
+    expect(signals[0]?.aborted).toBe(true);
   });
 
   it('redacts secret-looking text from the diff before it is sent', async () => {
@@ -406,7 +432,9 @@ describe('judge', () => {
     const { base, head } = twoCommits();
     for (const args of [
       [],
-      ['--base', base],
+      ['check'],
+      ['--head', head],
+      ['check', 'check', '--base', base],
       ['--base', base, '--head', head, '--provider', 'sage'],
       ['--base', base, '--head', head, '--threshold', '1.5'],
       ['--base', base, '--head', head, '--threshold', ''],
@@ -551,6 +579,33 @@ describe('judge --replay', () => {
     ]);
   });
 
+  it.each([
+    ['is empty', ''],
+    ['holds only blank lines', '\n  \n\n'],
+  ])('is not-run when the file %s', async (_name, text) => {
+    const out = await run(['--replay', 'items.jsonl'], deps({ readFile: () => text }));
+    expect(out.exitCode).toBe(2);
+    expect(out.stdout.trim().split('\n')).toHaveLength(1);
+    expect(JSON.parse(out.stdout)).toMatchObject({
+      status: 'not-run',
+      error_kinds: ['usage'],
+      error: expect.stringContaining('items.jsonl has no line to judge'),
+    });
+  });
+
+  it('is not-run when no line is usable', async () => {
+    const out = await run(
+      ['--replay', 'items.jsonl'],
+      deps({ readFile: () => 'not json\n{"id":1}\n[]\n' }),
+    );
+    expect(out.exitCode).toBe(2);
+    const rows = out.stdout
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line) as Report);
+    expect(rows.slice(0, 3).map((row) => row.status)).toEqual(['not-run', 'not-run', 'not-run']);
+  });
+
   it('is not-run when the file cannot be read', async () => {
     const out = await run(
       ['--replay', 'gone.jsonl'],
@@ -565,6 +620,171 @@ describe('judge --replay', () => {
       status: 'not-run',
       error_kinds: ['environment'],
     });
+  });
+});
+
+describe('judge score', () => {
+  it('prints the score garita reads and exits 0 for a pass and for a hold', async () => {
+    const { base, head } = twoCommits();
+    for (const [probability, decision] of [
+      [0.1, 'pass'],
+      [0.9, 'hold'],
+    ] as const) {
+      const out = await run(['score', '--base', base], deps({ fetch: answering(probability) }));
+      expect(out.exitCode).toBe(0);
+      expect(JSON.parse(out.stdout)).toMatchObject({
+        score: probability,
+        decision,
+        threshold: 0.5,
+        provider: 'subq',
+        model: expect.any(String),
+        latency_ms: expect.any(Number),
+        prompt_version: expect.any(String),
+        base,
+        commit: head,
+        tree: expect.any(String),
+        pin: expect.stringMatching(/^sha256:/),
+      });
+    }
+  });
+
+  it('exits 2 with no score when the provider errors', async () => {
+    const { base } = twoCommits();
+    const failing: Fetch = async () => ({ status: 500, ok: false, text: '{}' });
+    const out = await run(['score', '--base', base], deps({ fetch: failing }));
+    expect(out.exitCode).toBe(2);
+    const printed = JSON.parse(out.stdout) as Record<string, unknown>;
+    expect(printed).toMatchObject({ status: 'not-run' });
+    expect(printed).not.toHaveProperty('score');
+  });
+
+  it('exits 2 with a not-run report and no score when it cannot score', async () => {
+    const { base } = twoCommits();
+    const out = await run(['score', '--base', base], deps({ env: {} }));
+    expect(out.exitCode).toBe(2);
+    const printed = JSON.parse(out.stdout) as Record<string, unknown>;
+    expect(printed).toMatchObject({ status: 'not-run' });
+    expect(printed).not.toHaveProperty('score');
+  });
+
+  it('refuses --replay', async () => {
+    const out = await run(['score', '--replay', 'changes.jsonl'], deps());
+    expect(out.exitCode).toBe(2);
+    expect(JSON.parse(out.stdout)).toMatchObject({ error_kinds: ['usage'] });
+  });
+});
+
+describe('judge describe', () => {
+  const noWorld = (overrides: Partial<Deps> = {}): Deps =>
+    deps({
+      env: {},
+      cwd: join(dir, 'missing'),
+      fetch: () => Promise.reject(new Error('describe must not call the network')),
+      git: () => Promise.reject(new Error('describe must not run git')),
+      readFile: () => {
+        throw new Error('describe must not read a file');
+      },
+      ...overrides,
+    });
+
+  it('prints one JSON object and exits 0 with no key, repository or network', async () => {
+    const out = await run(['describe'], noWorld());
+    expect(out.exitCode).toBe(0);
+    expect(out.stdout.endsWith('\n')).toBe(true);
+    expect(out.stdout.trim().split('\n')).toHaveLength(1);
+    const described = JSON.parse(out.stdout) as Record<string, unknown> & {
+      env: { name: string; means: string }[];
+      commands: Record<string, unknown>[];
+    };
+    expect(described).toMatchObject({
+      name: 'judge',
+      version: '9.9.9',
+      contract_version: '1.1',
+      system: 1,
+      args: [],
+      config: [],
+      log: null,
+    });
+    expect(described.env.map((entry) => entry.name)).toEqual([
+      'SUBQ_API_KEY',
+      'JEV_API_KEY',
+      'DECISION_AGENT_KIT_PROVIDER',
+      'DECISION_AGENT_KIT_KEY_COMMAND',
+    ]);
+    expect(described.env.every((entry) => entry.means.length > 0)).toBe(true);
+    const [command] = described.commands as [
+      {
+        name: string;
+        profile: string;
+        scopes: string[];
+        args: { name: string; kind: string }[];
+        exit_codes: { code: number }[];
+      },
+    ];
+    expect(described.commands.map((c) => c.name)).toEqual(['check', 'score']);
+    const scoreArgs = (described.commands[1] as { args: { name: string }[] }).args;
+    expect(scoreArgs.find((a) => a.name === '--base')).toMatchObject({ required: true });
+    expect(scoreArgs.map((a) => a.name)).not.toContain('--replay');
+    expect(command).toMatchObject({ name: 'check', profile: 'gate', scopes: ['base-ref'] });
+    expect(command.args.filter((a) => a.kind === 'option').map((a) => a.name)).toEqual([
+      '--base',
+      '--head',
+      '--provider',
+      '--threshold',
+      '--class',
+      '--replay',
+    ]);
+    expect(command.exit_codes.map((entry) => entry.code)).toEqual([0, 1, 2]);
+  });
+
+  it('describes one gate command that runs as `<name> --base <rev>`, the way garita calls it', async () => {
+    const { base, head } = twoCommits();
+    const described = JSON.parse((await run(['describe'], noWorld())).stdout) as {
+      name: string;
+      commands: { name: string; profile: string }[];
+    };
+    const gates = described.commands.filter((command) => command.profile === 'gate');
+    expect(gates).toHaveLength(1);
+    const { report, exitCode } = await judge(
+      [...(gates[0]?.name ?? '').split(' '), '--base', base],
+      deps(),
+    );
+    expect(exitCode).toBe(0);
+    expect(report).toMatchObject({
+      tool: { name: described.name },
+      status: 'pass',
+      blocking: false,
+      commit: head,
+    });
+  });
+
+  it('prints the same description each time', async () => {
+    expect((await run(['describe'], noWorld())).stdout).toBe(
+      (await run(['describe'], noWorld({ env: { SUBQ_API_KEY: KEY } }))).stdout,
+    );
+  });
+
+  it.each([['extra'], ['--base', 'main'], ['--help']])(
+    'is a usage error with the extra argument %s',
+    async (...extra) => {
+      const out = await run(['describe', ...extra], noWorld());
+      expect(out.exitCode).toBe(2);
+      expect(JSON.parse(out.stdout)).toMatchObject({
+        status: 'not-run',
+        error_kinds: ['usage'],
+        error: expect.stringContaining('describe takes no argument'),
+      });
+    },
+  );
+
+  it('runs from the command line in a directory that is not a repository', () => {
+    const cli = fileURLToPath(new URL('../cli/judge.ts', import.meta.url));
+    const stdout = execFileSync('node', [cli, 'describe'], {
+      cwd: dir,
+      encoding: 'utf8',
+      env: { PATH: process.env.PATH },
+    });
+    expect(JSON.parse(stdout)).toMatchObject({ name: 'judge', system: 1 });
   });
 });
 

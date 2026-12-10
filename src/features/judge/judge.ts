@@ -184,6 +184,39 @@ export function notRunReport(
   };
 }
 
+export type ScoreReport = {
+  score: number;
+  decision: 'pass' | 'hold';
+  threshold: number;
+  provider: string;
+  model: string;
+  latency_ms: number;
+  prompt_version: string;
+  commit?: string;
+  base?: string;
+  tree: string;
+  pin: string;
+};
+
+/** What garita reads from a System 1 scorer; undefined when the check gave no verdict. */
+export function scoreReport(report: Report): ScoreReport | undefined {
+  const { verdict } = report;
+  if (!verdict) return undefined;
+  return {
+    score: verdict.score,
+    decision: verdict.pass ? 'pass' : 'hold',
+    threshold: verdict.threshold,
+    provider: verdict.provider,
+    model: verdict.model,
+    latency_ms: report.duration_ms,
+    prompt_version: verdict.prompt_version,
+    ...(report.commit ? { commit: report.commit } : {}),
+    ...(report.base ? { base: report.base } : {}),
+    tree: verdict.tree,
+    pin: verdict.pin,
+  };
+}
+
 export function exitCode(report: Report): 0 | 1 | 2 {
   return report.status === 'pass' ? 0 : report.status === 'fail' ? 1 : 2;
 }
