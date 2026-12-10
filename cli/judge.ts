@@ -146,7 +146,7 @@ async function must(deps: Deps, cwd: string, args: string[]): Promise<string> {
   if (result.exitCode !== 0) {
     throw new NotRun(
       'environment',
-      `git ${args[0]} failed: ${result.stderr.trim().slice(0, 200) || `exit ${result.exitCode}`}`,
+      `git ${args[0]} failed: ${createRedactor()(result.stderr.trim()).slice(0, 200) || `exit ${result.exitCode}`}`,
     );
   }
   return result.stdout;
@@ -231,7 +231,15 @@ async function judgeChange(
     }
     const policy = { class: options.declaredClass, threshold: options.threshold };
     const pin = `sha256:${createHash('sha256')
-      .update(pinInput({ tree, model: provider.model, promptVersion: PROMPT_VERSION, policy }))
+      .update(
+        pinInput({
+          tree,
+          base: baseCommit,
+          model: provider.model,
+          promptVersion: PROMPT_VERSION,
+          policy,
+        }),
+      )
       .digest('hex')}`;
     return checkReport({
       tool,

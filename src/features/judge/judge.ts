@@ -1,4 +1,5 @@
 import type { Answer, Question } from '../../decision/client.ts';
+import { FILE_DIFF_CHARS, MAX_FILES, TOTAL_DIFF_CHARS } from './change.ts';
 
 /** Bump when the question, its options or the state it reads change: a verdict is pinned to it. */
 export const PROMPT_VERSION = 'judge-1';
@@ -87,14 +88,21 @@ const empty = {
 /** The text a pin is a hash of: every input a verdict is stale without, in a fixed order. */
 export function pinInput(parts: {
   tree: string;
+  base: string;
   model: string;
   promptVersion: string;
   policy: Policy;
 }): string {
   return JSON.stringify({
     tree: parts.tree,
+    base: parts.base,
     model: parts.model,
     prompt_version: parts.promptVersion,
+    caps: {
+      files: MAX_FILES,
+      file_diff_chars: FILE_DIFF_CHARS,
+      total_diff_chars: TOTAL_DIFF_CHARS,
+    },
     policy: { class: parts.policy.class, threshold: parts.policy.threshold },
   });
 }
