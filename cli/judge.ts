@@ -1,3 +1,4 @@
+#!/usr/bin/env node
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -20,6 +21,7 @@ import {
   notRunReport,
   pinInput,
   replaySummary,
+  scoreReport,
   type ErrorKind,
   type Report,
   type ReplayRow,
@@ -50,7 +52,7 @@ export const TIMEOUT_MS = 30_000;
 const PROVIDER_CHOICES = ['subq', 'jev'] as const;
 const CLASS_NAME = /^[A-Za-z0-9._-]{1,64}$/;
 const USAGE =
-  'usage: judge --base <rev> --head <rev> [--provider subq|jev] [--threshold <0..1>] [--class <class>] | judge --replay <file.jsonl> [--provider subq|jev] [--threshold <0..1>] [--class <class>]';
+  'usage: judge [check|score] --base <rev> [--head <rev>] [--provider subq|jev] [--threshold <0..1>] [--class <class>] | judge [check] --replay <file.jsonl> [--provider subq|jev] [--threshold <0..1>] [--class <class>]';
 
 class NotRun extends Error {
   readonly kind: ErrorKind;
@@ -111,8 +113,8 @@ function parseArgs(argv: readonly string[], env: Deps['env']): Options {
   const replay = values.get('replay');
   const base = values.get('base');
   const head = values.get('head');
-  if (replay === undefined && (base === undefined || head === undefined)) {
-    throw new NotRun('usage', '--base and --head are required');
+  if (replay === undefined && base === undefined) {
+    throw new NotRun('usage', '--base is required');
   }
   if (replay !== undefined && (base !== undefined || head !== undefined)) {
     throw new NotRun('usage', '--replay takes the revisions from the file, not --base or --head');
@@ -370,22 +372,28 @@ async function replay(options: Options, file: string, deps: Deps): Promise<Outpu
   return { stdout: `${lines.join('\n')}\n`, exitCode: summary.not_run > 0 ? 2 : 0 };
 }
 
-/** Never throws. Exit 0 for a pass or a describe, 1 for a hold, 2 when the check could not run. */
+/** Never throws. Exit 0 for a pass, a describe or any score, 1 for a hold, 2 when it could not run. */
 export async function run(argv: readonly string[], deps: Deps): Promise<Output> {
   try {
     if (argv[0] === 'describe') {
       if (argv.length > 1) throw new NotRun('usage', 'describe takes no argument');
       return { stdout: `${JSON.stringify(describeTool(deps.version))}\n`, exitCode: 0 };
     }
-    const options = parseArgs(argv, deps.env);
+    const scoring = argv[0] === 'score';
+    const options = parseArgs(scoring || argv[0] === 'check' ? argv.slice(1) : argv, deps.env);
+    if (scoring && options.replay !== undefined) {
+      throw new NotRun('usage', 'score takes no --replay');
+    }
     if (options.replay !== undefined) return await replay(options, options.replay, deps);
     const key = await loadKey(deps, options.provider);
     const report = await judgeChange(
-      { base: options.base as string, head: options.head as string, cwd: deps.cwd },
+      { base: options.base as string, head: options.head ?? 'HEAD', cwd: deps.cwd },
       options,
       key,
       deps,
     );
+    const score = scoring ? scoreReport(report) : undefined;
+    if (score) return { stdout: `${JSON.stringify(score)}\n`, exitCode: 0 };
     return { stdout: `${JSON.stringify(report)}\n`, exitCode: exitCode(report) };
   } catch (error) {
     const report = notRunReport({

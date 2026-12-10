@@ -22,13 +22,13 @@ const ARGS: Arg[] = [
   option(
     '--base',
     'string',
-    'The git revision the change is measured against; required with --head unless --replay is given.',
+    'The git revision the change is measured against; required unless --replay is given.',
     { conflicts_with: ['--replay'] },
   ),
   option(
     '--head',
     'string',
-    'The git revision that holds the change; required with --base unless --replay is given.',
+    'The git revision that holds the change; HEAD when left out. Uncommitted edits are not judged.',
     { conflicts_with: ['--replay'] },
   ),
   option(
@@ -58,13 +58,25 @@ const ARGS: Arg[] = [
 ];
 
 const EXIT_CODES = [
-  { code: 0, means: 'The change passed: its score is below the threshold.' },
+  {
+    code: 0,
+    means:
+      'The change passed: its score is below the threshold. For a replay: every line was judged, whatever the scores.',
+  },
   { code: 1, means: 'The change is held: its score is at or above the threshold.' },
   {
     code: 2,
     means:
       'The check could not run: a usage error, a missing key, a git or provider failure, a timeout, or a replay with nothing to judge. The report is a not-run report.',
   },
+];
+
+const SCORE_EXIT_CODES = [
+  {
+    code: 0,
+    means: 'The change was scored, whatever the score; the caller applies its threshold.',
+  },
+  { code: 2, means: 'The change could not be scored. The output is a not-run report.' },
 ];
 
 const ENV = [
@@ -92,8 +104,8 @@ export function describeTool(version: string): Record<string, unknown> {
     log: null,
     commands: [
       {
-        name: 'judge',
-        profile: 'base',
+        name: 'check',
+        profile: 'gate',
         kind: 'other',
         safe: true,
         scopes: ['base-ref'],
@@ -110,6 +122,19 @@ export function describeTool(version: string): Record<string, unknown> {
         args: ARGS,
         stdin: null,
         exit_codes: EXIT_CODES,
+      },
+      {
+        name: 'score',
+        profile: 'base',
+        kind: 'other',
+        safe: true,
+        scopes: ['base-ref'],
+        metrics: [],
+        args: ARGS.filter((arg) => arg.name !== '--replay').map(
+          ({ conflicts_with: _, ...arg }) => arg,
+        ),
+        stdin: null,
+        exit_codes: SCORE_EXIT_CODES,
       },
     ],
   };

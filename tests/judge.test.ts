@@ -432,7 +432,9 @@ describe('judge', () => {
     const { base, head } = twoCommits();
     for (const args of [
       [],
-      ['--base', base],
+      ['check'],
+      ['--head', head],
+      ['check', 'check', '--base', base],
       ['--base', base, '--head', head, '--provider', 'sage'],
       ['--base', base, '--head', head, '--threshold', '1.5'],
       ['--base', base, '--head', head, '--threshold', ''],
@@ -621,6 +623,42 @@ describe('judge --replay', () => {
   });
 });
 
+describe('judge score', () => {
+  it('prints the score garita reads and exits 0 for a pass and for a hold', async () => {
+    const { base, head } = twoCommits();
+    for (const [probability, decision] of [
+      [0.1, 'pass'],
+      [0.9, 'hold'],
+    ] as const) {
+      const out = await run(['score', '--base', base], deps({ fetch: answering(probability) }));
+      expect(out.exitCode).toBe(0);
+      expect(JSON.parse(out.stdout)).toMatchObject({
+        score: probability,
+        decision,
+        threshold: 0.5,
+        provider: 'subq',
+        commit: head,
+        pin: expect.stringMatching(/^sha256:/),
+      });
+    }
+  });
+
+  it('exits 2 with a not-run report and no score when it cannot score', async () => {
+    const { base } = twoCommits();
+    const out = await run(['score', '--base', base], deps({ env: {} }));
+    expect(out.exitCode).toBe(2);
+    const printed = JSON.parse(out.stdout) as Record<string, unknown>;
+    expect(printed).toMatchObject({ status: 'not-run' });
+    expect(printed).not.toHaveProperty('score');
+  });
+
+  it('refuses --replay', async () => {
+    const out = await run(['score', '--replay', 'changes.jsonl'], deps());
+    expect(out.exitCode).toBe(2);
+    expect(JSON.parse(out.stdout)).toMatchObject({ error_kinds: ['usage'] });
+  });
+});
+
 describe('judge describe', () => {
   const noWorld = (overrides: Partial<Deps> = {}): Deps =>
     deps({
@@ -668,8 +706,8 @@ describe('judge describe', () => {
         exit_codes: { code: number }[];
       },
     ];
-    expect(described.commands).toHaveLength(1);
-    expect(command).toMatchObject({ name: 'judge', profile: 'base', scopes: ['base-ref'] });
+    expect(described.commands.map((c) => c.name)).toEqual(['check', 'score']);
+    expect(command).toMatchObject({ name: 'check', profile: 'gate', scopes: ['base-ref'] });
     expect(command.args.filter((a) => a.kind === 'option').map((a) => a.name)).toEqual([
       '--base',
       '--head',
@@ -679,6 +717,27 @@ describe('judge describe', () => {
       '--replay',
     ]);
     expect(command.exit_codes.map((entry) => entry.code)).toEqual([0, 1, 2]);
+  });
+
+  it('describes one gate command that runs as `<name> --base <rev>`, the way garita calls it', async () => {
+    const { base, head } = twoCommits();
+    const described = JSON.parse((await run(['describe'], noWorld())).stdout) as {
+      name: string;
+      commands: { name: string; profile: string }[];
+    };
+    const gates = described.commands.filter((command) => command.profile === 'gate');
+    expect(gates).toHaveLength(1);
+    const { report, exitCode } = await judge(
+      [...(gates[0]?.name ?? '').split(' '), '--base', base],
+      deps(),
+    );
+    expect(exitCode).toBe(0);
+    expect(report).toMatchObject({
+      tool: { name: described.name },
+      status: 'pass',
+      blocking: false,
+      commit: head,
+    });
   });
 
   it('prints the same description each time', async () => {
