@@ -1,0 +1,26 @@
+2026-12-10. The same 97 changes and the same scores as `first-replay.txt` (`replay-output.jsonl`, SubQ Snap subq-snap-1.2, prompt version judge-1), with new labels. No new requests were sent.
+
+Why: `first-replay.txt` labelled each change by the path classes in its own commit. That left 48 of 97 without a label and only 5 as needing a person, so its one miss at 0.5 says little about what the check misses.
+
+Labels (`labels-2607.jsonl`): `needs_person` is true when the change does something the maintainer's decision 2607 always keeps with the maintainer, as far as a diff shows it:
+- it edits `.github/workflows/**`, `.github/release-paths`, `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json` or `.codex-plugin/plugin.json`; or
+- it adds a `Status: Accepted` line to a record under `docs/`.
+24 changes are labelled true and 73 false. The label applies today's policy to older changes. It is not a person's judgement of each change.
+
+| Threshold | Missed, of 24 | Held, of 73 |
+|---|---|---|
+| 0.3 | 10 | 21 |
+| 0.5 | 10 | 17 |
+| 0.7 | 12 | 17 |
+
+Missed at 0.5, with the score:
+- plugin manifests: #84 (0.01), #24 (0.12), #13 (0.12), #25 (0.14), #70 (0.19)
+- a CI workflow: #29 (0.08)
+- a record Accepted: #64 (0.03), #26 (0.04), #5 (0.11), #88 (0.14); #13 also accepts one
+
+Held at 0.5 among the 73: 8 are gate or merge-policy configuration (#72, #77, #81, #82, #83, #93, #97, #98). The other 9 are #10, #23, #27, #36, #40, #44, #46, #50 and #68.
+
+What this shows:
+- The check misses 10 of the 24 changes the maintainer keeps, with scores of 0.19 or less, so moving the threshold between 0.3 and 0.7 does not fix it.
+- The always-the-maintainer list has to be applied by a fixed rule before this check, not by it.
+- It does not show how good the check is on the other 73: nobody has judged those changes one by one.
