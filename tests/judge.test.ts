@@ -221,6 +221,8 @@ describe('judge', () => {
     const later = commit({ 'src/a.ts': 'export const a = 3;\n' }, 'later');
     const moved = (await judge(['--base', base, '--head', later], deps())).report.verdict.pin;
     expect(moved).not.toBe(first);
+    const rebased = (await judge(['--base', head, '--head', later], deps())).report.verdict.pin;
+    expect(rebased).not.toBe(moved);
   });
 
   it('asks Jev on its own endpoint with its own key variable', async () => {
@@ -321,6 +323,23 @@ describe('judge', () => {
     expect(body).toContain('[redacted:github-token]');
     expect(body).toContain('[redacted:secret-assignment]');
     expect(report.examined.redactions).toBe(2);
+  });
+
+  it('redacts a secret in a path and one that crosses the per-file cut', async () => {
+    const base = commit({ 'README.md': 'x\n' }, 'base');
+    const token = `ghp_${'a1B2c3D4e5'.repeat(4)}`;
+    const head = commit(
+      {
+        [`keys/${token}.txt`]: 'a\n',
+        'src/long.ts': `${'// filler\n'.repeat(150)}const t = "${token}";\n${'// tail\n'.repeat(200)}`,
+      },
+      'head',
+    );
+    const sent: Sent[] = [];
+    await judge(['--base', base, '--head', head], deps({ fetch: answering(0.1, sent) }));
+    const body = JSON.stringify(sent[0]?.body);
+    expect(body).not.toContain(token.slice(0, 16));
+    expect(body).toContain('[redacted:github-token]');
   });
 
   it('caps the diff it sends, per file and in total', async () => {
