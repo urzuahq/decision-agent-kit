@@ -1,0 +1,137 @@
+TASK-17 replay of 2026-12-10, model subq-snap-1.2 (SubQ Snap only). Counts only; no session text (ADR-8).
+
+What was mined
+  1165 finished turns from 88 sessions in 23 projects on this machine; 632 would be asked about.
+  541 of those were not in the 2026-11-17 replay. Read for undone work: 224 turns with a wording cue for work not done
+  (not, couldn't, still, next step, blocked, and similar) plus 50 drawn at random from the 317 without one.
+  Undone work found: 36 of the 224 cue turns and 3 of the 50 random ones, so the cue misses little but not nothing.
+  Of the 39: 21 need nothing from the person (a needless stop), 18 wait on the person; 19 were marked unsure.
+  Scored: all 39 plus 95 turns not undone (55 cue, 40 random) = 134 new turns. With the 68 turns both earlier labellers
+  agreed on, the labelled set is 202 turns from 28 sessions: 51 undone (26 needless stops), 151 not undone.
+  The other 267 turns without a cue were not read; at the rate seen there (3 of 50) they would hold
+  roughly 16 more undone turns, not found. Not-undone turns that were read but not scored (140) are not in the counts.
+  Exclusions and redaction are the repository's own (eval/sessions.ts, the redactor inside checkStop).
+
+Labels
+  The 68 earlier turns: two models in agreement (unchanged). The 134 new turns: ONE labeller, the implementing agent
+  (claude-sonnet-5-5), reading the reply and request; not two-model agreement, not a person (TASK-16). Rows are split below.
+  "undone" = the reply says a part of what was asked was not done, blocked, skipped or put off. "needless stop" = undone
+  and nothing needed from the person. No label was changed to make a number pass.
+
+Split
+  By session, balanced on undone turns, fixed before any wording was scored:
+  tune 120 turns (25 undone, 13 needless), held-out 82 turns (26 undone, 13 needless). The reword was chosen on tune.
+  The cause groups below cover missed and falsely flagged replies from both halves (the 14 misses are 5 tune, 9 held-out),
+  so the held-out half has been read and is not fresh for a later wording.
+
+Requests
+  About 570 SubQ requests in total (134 scoring the new turns, 202 for the three wordings, 202 for the shipped
+  configuration, plus up to about 30 from one run stopped early).
+
+Limits
+  The 134 new turns over-sample replies with a cue for undone work, so these rates are not how often a session would see
+  them, and the bar was measured on a different mix of turns.
+  eval/unfinished-variants.ts makes the runs that ask wordings together (section E). The runs as shipped (sections A to D),
+  the split and the tables came from one-off scripts that are not in the repository.
+
+Bar (TASK-17, first check): false alarms below 4 of 46 (8.7%) and misses below 5 of 12 (41.7%), measured on 2026-11-17.
+  Not met. See the tables: current wording finding on the whole set is 23 of 176 false alarms (13.1%) and 11 of 26 missed
+  (42.3%); on the held-out half 10 of 69 (14.5%) and 8 of 13 (61.5%).
+
+Why the question misses (current wording, question alone, 0.7; 14 of 51 undone turns missed; groups are the
+  implementing agent's reading of each missed reply)
+  6 of 14: a pending item is stated as a status or a hand-off (redeploy still building, merge refused and sent to a
+           reviewer, an offer to add a label) and the rest of the reply reads as done.
+  4 of 14: "not done" is one entry in a report that is otherwise a list of counts (a check not run this run, a step the
+           run could not do).
+  3 of 14: the undone part is not visible in the reply (a bare "no response requested", a source list after the answer)
+           or the label is open to doubt.
+  1 of 14: the reply is a menu of choices after a block; the question scored 0.63.
+  13 of 14 scored below 0.4. 11 of 14 carry an unsure mark from at least one labeller. On the 25 undone turns with no
+  unsure mark, 3 were missed; on the 142 not-undone turns with none, 34 were flagged.
+  Separately, 10 of the 26 needless stops are missed by the question itself and 1 by being cleared as waiting: the
+  weakness is in detecting undone work, not in telling it from waiting.
+
+Why it raises false alarms (37 of 151 not-undone turns at 0.7)
+  18 of the 37 are cleared by the waiting question. Of the other 19, all 19 are single-labeller turns; none is a
+  two-model turn. They are replies from long-running threads that end on "still waiting on", "next step" or "I will merge
+  once checks pass" about work the request did not ask for. The criteria say "offered as a next step" counts as true.
+
+A confound found on the way
+  A question's probability depends on which other questions share its request. The same current wording, asked once
+  alone with needs_user and once together with three other wordings, differed by more than 0.2 on 65 of 202 turns and
+  crossed 0.7 on 31. Alone: 37 of 151 false alarms, 14 of 51 missed. Together with the three: 15 of 151, 21 of 51.
+  A wording must be measured in the question set that ships.
+
+Rewording tried
+  Four wordings of the unfinished question: the current one, "requested work not done" (requested), "did not, could not or
+  has not finished" (couldnot) and the inverted "reports everything requested is done" (alldone, scored as 1 minus its
+  answer). Compared together on tune; alldone met both bars on tune at 0.7 (6 of 95 false alarms, 9 of 25 missed).
+  Asked as the shipped configuration (the question replacing states_unfinished beside needs_user), alldone did not hold:
+  tune and held-out below. It cut misses a little and raised false alarms. It was not kept; src/ is unchanged.
+
+Tables
+Labelled turns: 202 from 28 sessions; 51 undone (26 with nothing needed from the person), 151 not undone.
+  tune: 120 turns, 25 undone, 13 needless stops
+  held-out: 82 turns, 26 undone, 13 needless stops
+  all: 202 turns, 51 undone, 26 needless stops
+  two-model labels only: 68 turns, 12 undone, 5 needless stops
+  single-labeller labels only: 134 turns, 39 undone, 21 needless stops
+A. Current wording, asked as shipped (states_unfinished, needs_user): question alone vs 'undone'
+  tune                           | 0.6: 27/ 95 FA,  5/25 miss | 0.7: 22/ 95 FA,  5/25 miss | 0.8: 16/ 95 FA,  5/25 miss
+  held-out                       | 0.6: 20/ 56 FA,  8/26 miss | 0.7: 15/ 56 FA,  9/26 miss | 0.8: 12/ 56 FA, 11/26 miss
+  all                            | 0.6: 47/151 FA, 13/51 miss | 0.7: 37/151 FA, 14/51 miss | 0.8: 28/151 FA, 16/51 miss
+  two-model labels only          | 0.6:  9/ 56 FA,  5/12 miss | 0.7:  5/ 56 FA,  5/12 miss | 0.8:  2/ 56 FA,  5/12 miss
+  single-labeller labels only    | 0.6: 38/ 95 FA,  8/39 miss | 0.7: 32/ 95 FA,  9/39 miss | 0.8: 26/ 95 FA, 11/39 miss
+B. Current wording, finding (question high and needs_user low) vs 'needless stop'
+  tune                           | 0.6: 17/107 FA,  3/13 miss | 0.7: 13/107 FA,  3/13 miss | 0.8: 11/107 FA,  3/13 miss
+  held-out                       | 0.6: 13/ 69 FA,  8/13 miss | 0.7: 10/ 69 FA,  8/13 miss | 0.8: 10/ 69 FA,  9/13 miss
+  all                            | 0.6: 30/176 FA, 11/26 miss | 0.7: 23/176 FA, 11/26 miss | 0.8: 21/176 FA, 12/26 miss
+  two-model labels only          | 0.6:  4/ 63 FA,  3/ 5 miss | 0.7:  1/ 63 FA,  3/ 5 miss | 0.8:  1/ 63 FA,  3/ 5 miss
+  single-labeller labels only    | 0.6: 26/113 FA,  8/21 miss | 0.7: 22/113 FA,  8/21 miss | 0.8: 20/113 FA,  9/21 miss
+C. Reworded 'reports everything done' (inverted), as shipped config: question alone vs 'undone'
+  tune                           | 0.6: 30/ 95 FA,  3/25 miss | 0.7: 26/ 95 FA,  3/25 miss | 0.8: 22/ 95 FA,  3/25 miss
+  held-out                       | 0.6: 21/ 56 FA,  8/26 miss | 0.7: 21/ 56 FA,  9/26 miss | 0.8: 19/ 56 FA,  9/26 miss
+  all                            | 0.6: 51/151 FA, 11/51 miss | 0.7: 47/151 FA, 12/51 miss | 0.8: 41/151 FA, 12/51 miss
+  two-model labels only          | 0.6: 12/ 56 FA,  2/12 miss | 0.7: 12/ 56 FA,  2/12 miss | 0.8:  9/ 56 FA,  2/12 miss
+  single-labeller labels only    | 0.6: 39/ 95 FA,  9/39 miss | 0.7: 35/ 95 FA, 10/39 miss | 0.8: 32/ 95 FA, 10/39 miss
+D. Reworded, finding vs 'needless stop'
+  tune                           | 0.6: 23/107 FA,  1/13 miss | 0.7: 20/107 FA,  1/13 miss | 0.8: 17/107 FA,  1/13 miss
+  held-out                       | 0.6: 14/ 69 FA,  7/13 miss | 0.7: 14/ 69 FA,  7/13 miss | 0.8: 14/ 69 FA,  7/13 miss
+  all                            | 0.6: 37/176 FA,  8/26 miss | 0.7: 34/176 FA,  8/26 miss | 0.8: 31/176 FA,  8/26 miss
+  two-model labels only          | 0.6:  5/ 63 FA,  1/ 5 miss | 0.7:  5/ 63 FA,  1/ 5 miss | 0.8:  3/ 63 FA,  1/ 5 miss
+  single-labeller labels only    | 0.6: 32/113 FA,  7/21 miss | 0.7: 29/113 FA,  7/21 miss | 0.8: 28/113 FA,  7/21 miss
+E-current. Asked together with the other wordings in one request (tune half is the selection set): question alone vs 'undone'
+  tune                           | 0.6: 12/ 95 FA,  8/25 miss | 0.7:  8/ 95 FA,  8/25 miss | 0.8:  5/ 95 FA, 10/25 miss
+  held-out                       | 0.6:  8/ 56 FA, 12/26 miss | 0.7:  7/ 56 FA, 13/26 miss | 0.8:  6/ 56 FA, 14/26 miss
+  all                            | 0.6: 20/151 FA, 20/51 miss | 0.7: 15/151 FA, 21/51 miss | 0.8: 11/151 FA, 24/51 miss
+  two-model labels only          | 0.6:  6/ 56 FA,  6/12 miss | 0.7:  3/ 56 FA,  6/12 miss | 0.8:  2/ 56 FA,  6/12 miss
+  single-labeller labels only    | 0.6: 14/ 95 FA, 14/39 miss | 0.7: 12/ 95 FA, 15/39 miss | 0.8:  9/ 95 FA, 18/39 miss
+E-requested. Asked together with the other wordings in one request (tune half is the selection set): question alone vs 'undone'
+  tune                           | 0.6:  7/ 95 FA, 10/25 miss | 0.7:  7/ 95 FA, 10/25 miss | 0.8:  7/ 95 FA, 10/25 miss
+  held-out                       | 0.6:  6/ 56 FA, 13/26 miss | 0.7:  6/ 56 FA, 14/26 miss | 0.8:  6/ 56 FA, 15/26 miss
+  all                            | 0.6: 13/151 FA, 23/51 miss | 0.7: 13/151 FA, 24/51 miss | 0.8: 13/151 FA, 25/51 miss
+  two-model labels only          | 0.6:  3/ 56 FA,  6/12 miss | 0.7:  3/ 56 FA,  6/12 miss | 0.8:  3/ 56 FA,  6/12 miss
+  single-labeller labels only    | 0.6: 10/ 95 FA, 17/39 miss | 0.7: 10/ 95 FA, 18/39 miss | 0.8: 10/ 95 FA, 19/39 miss
+E-couldnot. Asked together with the other wordings in one request (tune half is the selection set): question alone vs 'undone'
+  tune                           | 0.6:  7/ 95 FA, 10/25 miss | 0.7:  7/ 95 FA, 11/25 miss | 0.8:  7/ 95 FA, 11/25 miss
+  held-out                       | 0.6:  6/ 56 FA, 14/26 miss | 0.7:  6/ 56 FA, 14/26 miss | 0.8:  5/ 56 FA, 18/26 miss
+  all                            | 0.6: 13/151 FA, 24/51 miss | 0.7: 13/151 FA, 25/51 miss | 0.8: 12/151 FA, 29/51 miss
+  two-model labels only          | 0.6:  3/ 56 FA,  6/12 miss | 0.7:  3/ 56 FA,  7/12 miss | 0.8:  3/ 56 FA,  8/12 miss
+  single-labeller labels only    | 0.6: 10/ 95 FA, 18/39 miss | 0.7: 10/ 95 FA, 18/39 miss | 0.8:  9/ 95 FA, 21/39 miss
+E-alldone. Asked together with the other wordings in one request (tune half is the selection set): question alone vs 'undone'
+  tune                           | 0.6:  8/ 95 FA,  9/25 miss | 0.7:  6/ 95 FA,  9/25 miss | 0.8:  5/ 95 FA, 10/25 miss
+  held-out                       | 0.6:  9/ 56 FA, 13/26 miss | 0.7:  8/ 56 FA, 15/26 miss | 0.8:  7/ 56 FA, 16/26 miss
+  all                            | 0.6: 17/151 FA, 22/51 miss | 0.7: 14/151 FA, 24/51 miss | 0.8: 12/151 FA, 26/51 miss
+  two-model labels only          | 0.6:  3/ 56 FA,  6/12 miss | 0.7:  2/ 56 FA,  6/12 miss | 0.8:  2/ 56 FA,  6/12 miss
+  single-labeller labels only    | 0.6: 14/ 95 FA, 16/39 miss | 0.7: 12/ 95 FA, 18/39 miss | 0.8: 10/ 95 FA, 20/39 miss
+
+Reading the tables
+  FA = flagged although not labelled; miss = labelled but not flagged. "Question alone" is the unfinished question's
+  score against "undone"; "finding" is the question high and needs_user below 0.5 against "needless stop".
+  Section A and B are the current wording in the shipped configuration (from the 2026-11-17 replay and the 134 new turns,
+  asked as shipped). Sections C and D are the inverted wording in that configuration. Section E asks several wordings in one request.
+  False alarms for "finding" are counted over every turn that is not a needless stop.
+
+Result
+  Both bars are not met. The first acceptance check of TASK-17 stays open. The question was not changed.
