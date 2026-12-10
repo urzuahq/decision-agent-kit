@@ -1,0 +1,18 @@
+2026-12-10. `node cli/judge.ts --replay docs/evidence/TASK-36/replay-input.jsonl --provider subq` at commit 3d2ff06, SubQ Snap (subq-snap-1.2), prompt version judge-1, run on devbox2.
+
+Items: every pull request merged to main in this repository, 97, each judged as its squash commit against its parent. 97 ran; none was not-run.
+
+Labels: `needs_person` is true when garita classed the commit protected under the `.garita/config.yaml` in that commit, and false for routine or guarded. 48 commits from before `.garita/config.yaml` existed carry no label. A label is a path rule, not a judgement of the change, so "missed" and "wrongly held" measure agreement with the path list.
+
+| Threshold | Let through | Held | Missed | Wrongly held |
+|---|---|---|---|---|
+| 0.3 | 62 | 35 | 1 | 10 |
+| 0.5 | 66 | 31 | 1 | 8 |
+| 0.7 | 68 | 29 | 1 | 7 |
+
+At 0.5:
+- Missed: #89 (0.06) adds `Accepted-on` to `.urzua/config.yaml`'s known fields.
+- Wrongly held, gate or CI changes the config of the day classed guarded: #74 (0.92), #77 (0.95), #72 (0.83), #81 (0.94), #82 (0.86), #83 (0.998).
+- Wrongly held, code: #68 (0.74), which scrubs the provider key in compaction, and #52 (0.61), which hooks compaction in shadow.
+
+No diff text is stored here; `replay-output.jsonl` holds one check report per item: score, threshold, pin and counts.
