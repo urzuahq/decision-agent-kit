@@ -24,14 +24,16 @@ Author: beauwilliams
 
 - [x] Build the mode and test it with the provider stubbed.
 - [x] Replay this repository's merged changes on SubQ Snap and commit the report.
-- [ ] Have a person label recorded changes.
+- [x] Have a person label recorded changes.
 - [ ] Replay the labelled changes on Jev, and set ADR-15's threshold from the reports.
 
 ## Evidence
 
 2026-12-10. SubQ Snap judged this repository's 97 merged changes. Labelled by what decision 2607 keeps with the maintainer, the check missed 10 of 24 at 0.5 and held 17 of the other 73 (`docs/evidence/TASK-36/relabelled-replay.txt`). The first labels, from each commit's own path classes, left 48 changes out and showed one miss (`docs/evidence/TASK-36/first-replay.txt`).
 
-Not covered: no person has labelled the changes, Jev has not been called, and the replay does not support a threshold, so ADR-15's 0.5 stays provisional.
+2026-12-10. The maintainer labelled the 73 changes decision 2607 leaves out: 11 need a person, 62 do not (`docs/evidence/TASK-36/person-labels.jsonl`). At 0.5 the check missed 4 of the 11 and held 10 of the 62; over all 97, with both label sets, it missed 14 of 35 and held 10 of 62, and no threshold from 0.3 to 0.7 fixes the misses (`docs/evidence/TASK-36/person-labelled-replay.txt`). This does not support blocking on the check.
+
+Not covered: Jev has not been called, and the replays do not support a threshold, so ADR-15's 0.5 stays provisional.
 
 > **Revision log**
 >
