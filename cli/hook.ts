@@ -18,6 +18,7 @@ import {
   type Mode,
 } from '../src/features/stop-check/ledger.ts';
 import { turnMessages, type CodexEvent, type StopEvent } from './codex.ts';
+import { isEntryPoint } from './entry.ts';
 
 export type Deps = {
   env: Record<string, string | undefined>;
@@ -283,4 +284,4 @@ async function main(): Promise<void> {
   process.exit(0);
 }
 
-if (import.meta.main) await main();
+if (isEntryPoint(import.meta)) await main();

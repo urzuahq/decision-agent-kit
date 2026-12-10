@@ -27,6 +27,7 @@ import {
   type ReplayRow,
 } from '../src/features/judge/judge.ts';
 import { withoutKey } from '../src/features/stop-check/ledger.ts';
+import { isEntryPoint } from './entry.ts';
 import { resolveKey } from './hook.ts';
 
 export type GitResult = { exitCode: number; stdout: string; stderr: string };
@@ -483,4 +484,4 @@ async function main(): Promise<void> {
   process.exit(output.exitCode);
 }
 
-if (import.meta.main) await main();
+if (isEntryPoint(import.meta)) await main();
