@@ -78,8 +78,8 @@ function parseEvents(lines: readonly string[]): CodexEvent[] {
   return events;
 }
 
-async function resolveKey(
-  deps: Deps,
+export async function resolveKey(
+  deps: Pick<Deps, 'env' | 'runCommand'>,
   provider: ReturnType<typeof resolveProvider>,
 ): Promise<string> {
   let key = deps.env[provider.keyVariable]?.trim();
