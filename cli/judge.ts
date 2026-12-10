@@ -8,6 +8,7 @@ import { createRedactor } from '../src/core/redact.ts';
 import { DecisionError, createAsker, type Fetch } from '../src/decision/client.ts';
 import { DEFAULT_PROVIDER, PROVIDERS, type Provider } from '../src/decision/providers.ts';
 import { changeState, parseNumstat } from '../src/features/judge/change.ts';
+import { describeTool } from '../src/features/judge/describe.ts';
 import {
   DEFAULT_THRESHOLD,
   JUDGE_QUESTION,
@@ -35,6 +36,8 @@ export type Deps = {
   fetch: Fetch;
   sleep: (ms: number, signal?: AbortSignal) => Promise<unknown>;
   now: () => Date;
+  /** The longest the provider may take; defaults to TIMEOUT_MS. */
+  timeoutMs?: number;
   git: (cwd: string, args: string[]) => Promise<GitResult>;
   runCommand: (argv: string[]) => Promise<{ exitCode: number; stdout: string }>;
   readFile: (path: string) => string;
@@ -217,13 +220,14 @@ async function judgeChange(
     });
     const asking = ask(state, { [QUESTION_NAME]: JUDGE_QUESTION });
     asking.catch(() => {});
-    const timer = deps.sleep(TIMEOUT_MS, controller.signal).then(
+    const timeoutMs = deps.timeoutMs ?? TIMEOUT_MS;
+    const timer = deps.sleep(timeoutMs, controller.signal).then(
       () => 'timed out' as const,
       () => new Promise<never>(() => {}),
     );
     const answered = await Promise.race([asking, timer]);
     if (answered === 'timed out')
-      throw new NotRun('environment', `timed out after ${TIMEOUT_MS} ms`);
+      throw new NotRun('environment', `timed out after ${timeoutMs} ms`);
 
     const score = needsPersonScore(answered.answers[QUESTION_NAME]);
     if (score === undefined) {
@@ -351,6 +355,7 @@ async function replay(options: Options, file: string, deps: Deps): Promise<Outpu
       ...(item?.needsPerson !== undefined ? { needsPerson: item.needsPerson } : {}),
     });
   }
+  if (rows.length === 0) throw new NotRun('usage', `${file} has no line to judge`);
   const summary = replaySummary(rows);
   lines.push(
     JSON.stringify({
@@ -365,9 +370,13 @@ async function replay(options: Options, file: string, deps: Deps): Promise<Outpu
   return { stdout: `${lines.join('\n')}\n`, exitCode: summary.not_run > 0 ? 2 : 0 };
 }
 
-/** Never throws. Exit 0 for a pass, 1 for a hold, 2 when the check could not run. */
+/** Never throws. Exit 0 for a pass or a describe, 1 for a hold, 2 when the check could not run. */
 export async function run(argv: readonly string[], deps: Deps): Promise<Output> {
   try {
+    if (argv[0] === 'describe') {
+      if (argv.length > 1) throw new NotRun('usage', 'describe takes no argument');
+      return { stdout: `${JSON.stringify(describeTool(deps.version))}\n`, exitCode: 0 };
+    }
     const options = parseArgs(argv, deps.env);
     if (options.replay !== undefined) return await replay(options, options.replay, deps);
     const key = await loadKey(deps, options.provider);
