@@ -1,0 +1,22 @@
+2026-12-10, Claude Code 2.1.329 on devbox2, plugin loaded with --plugin-dir at commit fdd54f1, options compaction: on, stopCheck: off. Session driven by an agent through tmux in a scratch repository holding one small TypeScript file. Counts only; no session text (ADR-8).
+
+1. /decisions before: "Stop check is off"; "Compaction trial (ADR-12): 0 on, 0 shadow, 0 fallbacks"; "No stop criterion reached."
+2. Prompt: add a subtract function to the file. Done in one turn.
+3. /compact with the person's own text (89 characters). The compaction completed.
+4. /decisions after: "1 on, 0 shadow, 0 fallbacks; first on 2026-12-10"; "On summaries held 1 of 1 listed names (100%)"; "Median summary: on 2941, shadow none characters"; "No stop criterion reached."
+
+Trial file entry (compaction-trial.jsonl):
+  trigger manual, slot on, applied on
+  instructionsGiven true, instructionsIntact true
+  listedCount 1, inSummary 1
+  summaryChars 2941, listChars 86
+  next slot: shadow
+
+Ledger entry (same compaction):
+  mode on, trigger manual
+  tokensBefore 40811, tokensAfter 8935
+  candidates 1, protected 0, leftOut 0
+  instructionsGiven true, instructionsIntact true
+  summaryChars 2941, ms 14
+
+Limits: the session was short, so the list held 1 name. This shows the route works live; how much a list helps is TASK-28's measurement.
