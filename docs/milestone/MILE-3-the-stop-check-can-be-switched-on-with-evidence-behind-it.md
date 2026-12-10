@@ -15,5 +15,12 @@ A person can set the stop check to `on` knowing how often it is wrong, and a rec
 ## Done means
 
 - An ADR decides the default mode and cites the replay report (ADR-3). Evidence: the ADR.
-- In `on` mode a flagged turn shows its note in a live session. Evidence: a capture of that session.
+- In `on` mode a flagged turn shows its note in a live session — evidence: code:docs/evidence/MILE-3/live-note.txt
 - The README states the measured false-alarm rate. Evidence: the README.
+
+> **Revision log**
+>
+> | Date | Change | Class |
+> |---|---|---|
+> | 2026-11-17 | Initial record. | **structural** |
+> | 2026-12-10 | The live capture linked as evidence. The default-mode ADR and the README rate remain. | **structural** |
