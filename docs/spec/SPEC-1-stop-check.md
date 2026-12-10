@@ -2,7 +2,7 @@
 Stable-Id: 01M7KARRTPC9FYZRJ21SZ3VHXR
 Status: Draft
 Date: 2026-11-16
-Version: '0.4'
+Version: '0.5'
 Author: beauwilliams
 Subject: Stop check
 ---
