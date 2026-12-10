@@ -1,4 +1,4 @@
-import { realpathSync } from 'node:fs';
+import { existsSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 /**
@@ -10,5 +10,6 @@ export function isEntryPoint(
   script: string | undefined = process.argv[1],
 ): boolean {
   if (meta.main !== undefined) return meta.main;
-  return script !== undefined && realpathSync(script) === fileURLToPath(meta.url);
+  if (script === undefined || !existsSync(script)) return false;
+  return realpathSync(script) === realpathSync(fileURLToPath(meta.url));
 }

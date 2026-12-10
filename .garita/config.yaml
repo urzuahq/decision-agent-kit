@@ -26,6 +26,7 @@ risk:
         - 'pnpm-lock.yaml'
         - '.nvmrc'
         - 'hooks/**'
+        - 'cli/entry.ts'
         - 'cli/hook.ts'
         - 'src/decision/**'
         - 'src/core/redact.ts'
