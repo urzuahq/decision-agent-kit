@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Judge labels</title>
+    <style>
+      :root {
+        --bg: #f6f5f1;
+        --card: #fff;
+        --ink: #1c1b19;
+        --dim: #6b675f;
+        --line: #dedbd2;
+        --add: #1f6f43;
+        --del: #9a3324;
+        --pick: #1c1b19;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #17171a;
+          --card: #212126;
+          --ink: #ecebe6;
+          --dim: #9c988f;
+          --line: #34343b;
+          --add: #6fcf97;
+          --del: #f08a7a;
+          --pick: #ecebe6;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font:
+          16px/1.5 system-ui,
+          sans-serif;
+      }
+      main {
+        max-width: 760px;
+        margin: 0 auto;
+        padding: 16px;
+      }
+      h1 {
+        font-size: 20px;
+        margin: 4px 0;
+      }
+      h2 {
+        font-size: 13px;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: var(--dim);
+        margin: 12px 0 4px;
+      }
+      .dim {
+        color: var(--dim);
+        font-size: 14px;
+      }
+      .bar {
+        height: 6px;
+        background: var(--line);
+        border-radius: 3px;
+        margin: 10px 0 16px;
+      }
+      .bar div {
+        height: 100%;
+        background: var(--add);
+        border-radius: 3px;
+      }
+      .card {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 14px;
+        margin-bottom: 12px;
+      }
+      .tag {
+        display: inline-block;
+        font-size: 12px;
+        padding: 1px 8px;
+        border-radius: 10px;
+        border: 1px solid var(--line);
+        color: var(--dim);
+        margin-right: 6px;
+      }
+      .title {
+        font-weight: 600;
+        overflow-wrap: anywhere;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        font-size: 14px;
+      }
+      td {
+        padding: 2px 8px 2px 0;
+        vertical-align: top;
+        overflow-wrap: anywhere;
+      }
+      td.n {
+        white-space: nowrap;
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+      }
+      pre {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        margin: 0;
+        font:
+          12.5px/1.45 ui-monospace,
+          monospace;
+        max-height: 55vh;
+        overflow: auto;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 8px;
+      }
+      .a {
+        color: var(--add);
+      }
+      .d {
+        color: var(--del);
+      }
+      .h {
+        color: var(--dim);
+      }
+      .q {
+        margin-top: 14px;
+        font-weight: 600;
+      }
+      .row {
+        display: flex;
+        gap: 8px;
+        margin-top: 8px;
+      }
+      button {
+        flex: 1;
+        min-height: 46px;
+        font: inherit;
+        border-radius: 8px;
+        cursor: pointer;
+        border: 1px solid var(--line);
+        background: var(--card);
+        color: var(--ink);
+      }
+      button.on {
+        background: var(--pick);
+        color: var(--bg);
+        border-color: var(--pick);
+      }
+      button:disabled {
+        opacity: 0.45;
+        cursor: default;
+      }
+      kbd {
+        font-size: 12px;
+        opacity: 0.7;
+      }
+      nav {
+        display: flex;
+        gap: 8px;
+        position: sticky;
+        bottom: 0;
+        padding: 10px 0;
+        background: var(--bg);
+      }
+      input {
+        width: 100%;
+        min-height: 42px;
+        font: inherit;
+        padding: 6px 10px;
+        margin-top: 10px;
+        border-radius: 8px;
+        border: 1px solid var(--line);
+        background: var(--card);
+        color: var(--ink);
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Should a person have looked at this?</h1>
+      <div class="dim">
+        Labelling the first 34 is enough. Y, N, U pick an answer, Enter saves and moves on, the
+        arrow keys move without saving.
+      </div>
+      <div class="dim" id="count"></div>
+      <div class="bar"><div id="bar"></div></div>
+      <div id="change"></div>
+      <nav>
+        <button id="prev">Back</button>
+        <button id="skip">Skip</button>
+        <button id="next" disabled>Save and next</button>
+      </nav>
+    </main>
+    <script>
+      let items = [];
+      let labels = {};
+      let enough = 34;
+      let at = 0;
+      let draft = { label: null, note: '' };
+      const el = (id) => document.getElementById(id);
+      const esc = (s) =>
+        String(s ?? '').replace(
+          /[&<>"]/g,
+          (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c],
+        );
+
+      function diffHtml(text) {
+        return text
+          .split('\n')
+          .map((line) => {
+            const cls =
+              line.startsWith('+++') || line.startsWith('---')
+                ? 'h'
+                : line.startsWith('+')
+                  ? 'a'
+                  : line.startsWith('-')
+                    ? 'd'
+                    : line.startsWith('diff ') || line.startsWith('@@')
+                      ? 'h'
+                      : '';
+            return `<span class="${cls}">${esc(line)}</span>`;
+          })
+          .join('\n');
+      }
+
+      function counts() {
+        const done = items.filter((x) => labels[x.id]).length;
+        const first = items.slice(0, enough).filter((x) => labels[x.id]).length;
+        el('count').textContent =
+          `Change ${at + 1} of ${items.length}. Labelled ${done}; ${first} of the first ${enough}.` +
+          (first >= enough ? ' The first 34 are done. Carry on if you like.' : '');
+        el('bar').style.width = `${(100 * Math.min(first, enough)) / enough}%`;
+      }
+
+      function show() {
+        const item = items[at];
+        if (!item) return;
+        const saved = labels[item.id];
+        draft = { label: saved?.label ?? null, note: saved?.note ?? '' };
+        render();
+      }
+
+      function render() {
+        const item = items[at];
+        counts();
+        el('next').disabled = draft.label === null;
+        const btn = (value, name, key) =>
+          `<button data-v="${value}" class="${draft.label === value ? 'on' : ''}">${name} <kbd>${key}</kbd></button>`;
+        const rows = item.files
+          .map(
+            (f) =>
+              `<tr><td>${esc(f.path)}</td><td class="n">${f.added === null ? 'binary' : `+${f.added} -${f.removed}`}</td></tr>`,
+          )
+          .join('');
+        el('change').innerHTML = `<div class="card">
+          <div>
+            <span class="tag">${esc(item.id)}</span>
+            ${labels[item.id] ? '<span class="tag">labelled</span>' : ''}
+          </div>
+          <div class="title">${esc(item.title)}</div>
+          <h2>Files</h2>
+          <table>${rows}</table>
+          ${item.filesOmitted ? `<div class="dim">${item.filesOmitted} more files not listed</div>` : ''}
+          <h2>Diff</h2>
+          <pre>${diffHtml(item.diff)}</pre>
+          ${item.diffSectionsOmitted ? `<div class="dim">${item.diffSectionsOmitted} more file diffs not shown</div>` : ''}
+          <div class="q">Should a person have looked at this before it merged?</div>
+          <div class="row">${btn('yes', 'Yes', 'Y')}${btn('no', 'No', 'N')}${btn('unsure', 'Unsure', 'U')}</div>
+          <input id="note" placeholder="Note (optional)" value="${esc(draft.note)}" />
+        </div>`;
+      }
+
+      el('change').addEventListener('click', (e) => {
+        const b = e.target.closest('button[data-v]');
+        if (!b) return;
+        draft.note = el('note').value;
+        draft.label = b.dataset.v;
+        render();
+      });
+
+      async function save() {
+        const item = items[at];
+        draft.note = el('note').value;
+        const r = await fetch('/label', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: item.id, label: draft.label, note: draft.note }),
+        });
+        if (!r.ok) throw new Error('save failed');
+        labels[item.id] = { label: draft.label, note: draft.note.trim() };
+      }
+
+      function move(by) {
+        at = Math.max(0, Math.min(items.length - 1, at + by));
+        show();
+        window.scrollTo(0, 0);
+      }
+
+      async function saveAndNext() {
+        if (draft.label === null) return;
+        try {
+          await save();
+          move(1);
+        } catch {
+          alert('Could not save. Try again.');
+        }
+      }
+
+      el('next').onclick = saveAndNext;
+      el('skip').onclick = () => move(1);
+      el('prev').onclick = () => move(-1);
+
+      document.addEventListener('keydown', (e) => {
+        if (e.metaKey || e.ctrlKey || e.altKey) return;
+        if (e.target.id === 'note') {
+          if (e.key === 'Enter') saveAndNext();
+          return;
+        }
+        const pick = { y: 'yes', n: 'no', u: 'unsure' }[e.key.toLowerCase()];
+        if (pick) {
+          draft.note = el('note').value;
+          draft.label = pick;
+          render();
+        } else if (e.key === 'Enter') saveAndNext();
+        else if (e.key === 'ArrowRight') move(1);
+        else if (e.key === 'ArrowLeft') move(-1);
+      });
+
+      fetch('/data')
+        .then((r) => r.json())
+        .then((d) => {
+          items = d.items;
+          labels = d.labels;
+          enough = d.enough;
+          const first = items.findIndex((x) => !labels[x.id]);
+          at = first === -1 ? 0 : first;
+          show();
+        });
+    </script>
+  </body>
+</html>
