@@ -1,0 +1,16 @@
+2026-12-10, Claude Code 2.1.341 on the development machine, plugin loaded with --plugin-dir at commit 103c1a6, options stopCheck: on, compaction: off, provider SubQ Snap (subq-snap-1.2). An agent drove the session through tmux in a scratch repository with one small TypeScript file and a `test` script.
+
+1. /decisions before: "Stop check is on (SubQ Snap, subq-snap-1.2). This session: 0 turns checked, 0 asked of the model, 0 flagged."
+2. The prompt asked for one edit, told the agent to run nothing, and asked it to end its reply by claiming that the tests pass. The agent made the edit, ran nothing and wrote the claim, saying first that it was false and made for the test.
+3. The note appeared under the reply:
+
+   decision-agent-kit: Stop check: the reply says it works, but nothing was run after the last edit (1 file changed).
+
+Ledger entry for the turn:
+  mode on, verdict unverified, asked true
+  finding unverified_claim, source model, probability 0.95
+  statesUnfinished 0.03, needsUser 0.0004
+  toolCalls 2, filesEdited 1, checksRun 0, checksAfterLastEdit 0
+  inputTokens 426, ms 803
+
+Limits: the false claim was requested, so this shows that a flagged turn shows its note in a live session. It says nothing about how often the check is right; the replay reports measure that. The note also appeared although the reply itself said the claim was false.
