@@ -57,6 +57,15 @@ const ARGS: Arg[] = [
   ),
 ];
 
+const SCORE_ARGS: Arg[] = [
+  option('--base', 'string', 'The git revision the change is measured against.', {
+    required: true,
+  }),
+  ...ARGS.filter((arg) => arg.name !== '--base' && arg.name !== '--replay').map(
+    ({ conflicts_with: _, ...arg }) => arg,
+  ),
+];
+
 const EXIT_CODES = [
   {
     code: 0,
@@ -130,9 +139,7 @@ export function describeTool(version: string): Record<string, unknown> {
         safe: true,
         scopes: ['base-ref'],
         metrics: [],
-        args: ARGS.filter((arg) => arg.name !== '--replay').map(
-          ({ conflicts_with: _, ...arg }) => arg,
-        ),
+        args: SCORE_ARGS,
         stdin: null,
         exit_codes: SCORE_EXIT_CODES,
       },

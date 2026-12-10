@@ -637,10 +637,25 @@ describe('judge score', () => {
         decision,
         threshold: 0.5,
         provider: 'subq',
+        model: expect.any(String),
+        latency_ms: expect.any(Number),
+        prompt_version: expect.any(String),
+        base,
         commit: head,
+        tree: expect.any(String),
         pin: expect.stringMatching(/^sha256:/),
       });
     }
+  });
+
+  it('exits 2 with no score when the provider errors', async () => {
+    const { base } = twoCommits();
+    const failing: Fetch = async () => ({ status: 500, ok: false, text: '{}' });
+    const out = await run(['score', '--base', base], deps({ fetch: failing }));
+    expect(out.exitCode).toBe(2);
+    const printed = JSON.parse(out.stdout) as Record<string, unknown>;
+    expect(printed).toMatchObject({ status: 'not-run' });
+    expect(printed).not.toHaveProperty('score');
   });
 
   it('exits 2 with a not-run report and no score when it cannot score', async () => {
@@ -707,6 +722,9 @@ describe('judge describe', () => {
       },
     ];
     expect(described.commands.map((c) => c.name)).toEqual(['check', 'score']);
+    const scoreArgs = (described.commands[1] as { args: { name: string }[] }).args;
+    expect(scoreArgs.find((a) => a.name === '--base')).toMatchObject({ required: true });
+    expect(scoreArgs.map((a) => a.name)).not.toContain('--replay');
     expect(command).toMatchObject({ name: 'check', profile: 'gate', scopes: ['base-ref'] });
     expect(command.args.filter((a) => a.kind === 'option').map((a) => a.name)).toEqual([
       '--base',
