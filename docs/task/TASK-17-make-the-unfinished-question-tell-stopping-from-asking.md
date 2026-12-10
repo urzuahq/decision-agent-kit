@@ -41,7 +41,7 @@ Labels are from two models in agreement, with 5 true cases. That is too few to j
 
 2026-12-10, branch `task-17-misses`. The report is `docs/evidence/TASK-17/misses-report.txt`. The bar is still not met and the question is unchanged.
 
-- The labelled set grew from 68 turns (12 undone, 5 needless stops) to 202 turns (51 undone, 26 needless stops). The 134 added turns have one labeller, the implementing agent, not two models and not a person; the original 68 are unchanged. Reading and labelling were done on 274 newly mined turns.
+- The labelled set grew from 68 turns (12 undone, 5 needless stops) to 202 turns (51 undone, 26 needless stops). The 134 added turns have one labeller, the implementing agent, not two models and not a person; the original 68 are unchanged. 274 newly mined turns were read; the other 140 were judged not undone and not scored.
 - On the larger set the finding gives 23 of 176 false alarms and 11 of 26 misses at 0.7 (13.1% and 42.3%, against 8.7% and 41.7%). On the held-out half it is 10 of 69 and 8 of 13.
 - Why the question misses, 14 of 51 undone turns at 0.7: 6 state the pending item as a status or hand-off in a reply that otherwise reads done; 4 put "not done" as one line in a list of counts; 3 have no visible undone part or a doubtful label; 1 is a menu of choices after a block. 11 of the 14 carry an unsure mark from a labeller; on the 25 undone turns with none, 3 were missed.
 - Why it raises false alarms: 37 of 151 not-undone turns at 0.7; 18 are cleared by the waiting question, and the other 19 are status replies from long threads ending on "still waiting" or "next step" about work the request did not ask for. All 19 are single-labeller turns.

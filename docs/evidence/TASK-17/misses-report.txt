@@ -8,8 +8,8 @@ What was mined
   Of the 39: 21 need nothing from the person (a needless stop), 18 wait on the person; 19 were marked unsure.
   Scored: all 39 plus 95 turns not undone (55 cue, 40 random) = 134 new turns. With the 68 turns both earlier labellers
   agreed on, the labelled set is 202 turns from 28 sessions: 51 undone (26 needless stops), 151 not undone.
-  The 267 turns without a cue were not read, apart from the 50 drawn; at the rate seen there (3 of 50) they would hold
-  roughly 16 more undone turns, not found. Not-undone turns that were read but not scored (141) are not in the counts.
+  The other 267 turns without a cue were not read; at the rate seen there (3 of 50) they would hold
+  roughly 16 more undone turns, not found. Not-undone turns that were read but not scored (140) are not in the counts.
   Exclusions and redaction are the repository's own (eval/sessions.ts, the redactor inside checkStop).
 
 Labels
@@ -20,11 +20,19 @@ Labels
 
 Split
   By session, balanced on undone turns, fixed before any wording was scored:
-  tune 120 turns (25 undone, 13 needless), held-out 82 turns (26 undone, 13 needless). Reading of errors was done on tune only.
+  tune 120 turns (25 undone, 13 needless), held-out 82 turns (26 undone, 13 needless). The reword was chosen on tune.
+  The cause groups below cover missed and falsely flagged replies from both halves (the 14 misses are 5 tune, 9 held-out),
+  so the held-out half has been read and is not fresh for a later wording.
 
 Requests
   About 570 SubQ requests in total (134 scoring the new turns, 202 for the three wordings, 202 for the shipped
   configuration, plus up to about 30 from one run stopped early).
+
+Limits
+  The 134 new turns over-sample replies with a cue for undone work, so these rates are not how often a session would see
+  them, and the bar was measured on a different mix of turns.
+  eval/unfinished-variants.ts makes the runs that ask wordings together (section E). The runs as shipped (sections A to D),
+  the split and the tables came from one-off scripts that are not in the repository.
 
 Bar (TASK-17, first check): false alarms below 4 of 46 (8.7%) and misses below 5 of 12 (41.7%), measured on 2026-11-17.
   Not met. See the tables: current wording finding on the whole set is 23 of 176 false alarms (13.1%) and 11 of 26 missed

@@ -36,8 +36,9 @@ function sessionPaths(root: string): Map<string, string> {
 
 /**
  * Asks the chosen turns the stop check's own questions and, in the same
- * request, each named wording of the unfinished and waiting questions, so one
- * request per turn scores every wording on identical state.
+ * request, each named wording of the unfinished and waiting questions. Questions
+ * that share a request change each other's scores, so these scores compare the
+ * wordings with each other and do not predict how one scores when shipped.
  */
 async function main(): Promise<void> {
   const keysPath = option('keys');
