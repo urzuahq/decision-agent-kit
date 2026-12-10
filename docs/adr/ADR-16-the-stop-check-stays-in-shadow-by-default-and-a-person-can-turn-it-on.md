@@ -1,7 +1,8 @@
 ---
 Stable-Id: 01M9GQZQANN7B7SHJRVK64KDKE
-Status: Proposed
+Status: Accepted
 Date: 2026-12-10
+Accepted-on: 2026-12-10
 Author: beauwilliams
 Deciders: beauwilliams
 ---
