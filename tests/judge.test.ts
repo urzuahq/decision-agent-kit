@@ -331,7 +331,7 @@ describe('judge', () => {
     const head = commit(
       {
         [`keys/${token}.txt`]: 'a\n',
-        'src/long.ts': `${'// filler\n'.repeat(290)}const t = "${token}";\n${'// tail\n'.repeat(40)}`,
+        'src/long.ts': `${'// filler\n'.repeat(150)}const t = "${token}";\n${'// tail\n'.repeat(200)}`,
       },
       'head',
     );
