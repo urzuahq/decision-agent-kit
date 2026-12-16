@@ -20,7 +20,7 @@ import {
   InvalidEdit,
   MAX_EDIT_INPUT_BYTES,
   TAG_LOOKUP_TIMEOUT_MS,
-  URZUA_REPO_URL,
+  PIN_REPOS,
   WOULD_ALLOW_AT,
   asGitDiff,
   decideEdit,
@@ -474,10 +474,15 @@ async function adviseEdit(
 }
 
 /** The commit a release tag points at (the peeled commit of an annotated tag), or undefined. */
-async function tagCommit(deps: Deps, version: string): Promise<string | undefined> {
+async function tagCommit(deps: Deps, repo: string, version: string): Promise<string | undefined> {
+  if (!(PIN_REPOS as readonly string[]).includes(repo)) return undefined;
   const tag = `refs/tags/v${version.replace(/^v/, '')}`;
   try {
-    const result = await (deps.lsRemote ?? nodeLsRemote)([URZUA_REPO_URL, tag, `${tag}^{}`]);
+    const result = await (deps.lsRemote ?? nodeLsRemote)([
+      `https://github.com/${repo}`,
+      tag,
+      `${tag}^{}`,
+    ]);
     if (result.exitCode !== 0) return undefined;
     const refs = new Map(
       result.stdout
@@ -514,7 +519,7 @@ async function judgeEdit(argv: readonly string[], deps: Deps): Promise<Output> {
       throw new InvalidEdit('the input is over 8 MB');
     }
     const input = parseEditInput(text);
-    result = await decideEdit(input, (version) => tagCommit(deps, version));
+    result = await decideEdit(input, (repo, version) => tagCommit(deps, repo, version));
     if (result.rule === 'needs-person') {
       result = await adviseEdit(result, input, provider, deps, started);
     }

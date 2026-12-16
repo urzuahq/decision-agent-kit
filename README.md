@@ -225,9 +225,9 @@ The rules, in order; the first that matches decides:
    edit touches them.
 3. `released-output`: allowed when `harness_update` says a released version not older than the
    installed urzua writes this path, and `after` is exactly that text. A deletion never matches.
-4. `ci-pin`: allowed when a workflow under `.github/workflows/` changes only its `urzuahq/urzua` pin,
+4. `ci-pin`: allowed when a workflow under `.github/workflows/` changes only its `urzuahq/urzua` or `urzuahq/urzua-action` pin,
    and its version and checksum values, to one released version no older than before. A pinned commit
-   must be that release's tag commit, checked with `git ls-remote` against the urzua repository, which
+   must be that release's tag commit, checked with `git ls-remote` against the repository the pin names, which
    sends only the tag name; a failed lookup escalates.
 5. `harness-file`: other edits to `.urzua/cache/`, `.urzua/harness.lock`, an override log under
    `.urzua/` or `.git/` escalate.

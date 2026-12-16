@@ -8,7 +8,8 @@ export const EDIT_BUDGET_MS = 10_000;
 export const EDIT_MODEL_TIMEOUT_MS = 6_000;
 export const EDIT_MODEL_MIN_LEFT_MS = 7_000;
 export const TAG_LOOKUP_TIMEOUT_MS = 3_000;
-export const URZUA_REPO_URL = 'https://github.com/urzuahq/urzua';
+/** The only repositories whose pins the ci-pin rule moves. */
+export const PIN_REPOS = ['urzuahq/urzua', 'urzuahq/urzua-action'] as const;
 export const WOULD_ALLOW_AT = 0.9;
 
 export const EDIT_QUESTION_NAME = 'protected_edit';
@@ -235,14 +236,14 @@ function releasedOutput(input: EditInput): string | undefined {
 }
 
 const ACTION_PIN =
-  /(?<![A-Za-z0-9_./-])(urzuahq\/urzua(?:\/[A-Za-z0-9._/-]*)?)@([0-9A-Za-z._-]+)(?:(\s+#\s*)(v?\d+\.\d+\.\d+\S*))?/g;
+  /(?<![A-Za-z0-9_./-])(urzuahq\/urzua(?:-action)?(?![A-Za-z0-9_.-])(?:\/[A-Za-z0-9._/-]*)?)@([0-9A-Za-z._-]+)(?:(\s+#\s*)(v?\d+\.\d+\.\d+\S*))?/g;
 const VERSION_VALUE =
   /(^|[\s{,])((?:URZUA_|urzua[-_])?(?:VERSION|version))(\s*:\s*)(["']?)(v?\d+\.\d+\.\d+[0-9A-Za-z.+-]*)\4(?=\s|$|,|})/g;
 const SHA_VALUE =
   /(^|[\s{,])((?:URZUA_|urzua[-_])?(?:SHA256|sha256))(\s*:\s*)(["']?)([0-9a-fA-F]{64})\4(?=\s|$|,|})/g;
 
 type Token =
-  | { kind: 'pin'; ref: string; comment?: string }
+  | { kind: 'pin'; repo: string; ref: string; comment?: string }
   | { kind: 'version'; value: string }
   | { kind: 'sha'; value: string };
 
@@ -252,7 +253,12 @@ function tokenize(line: string): { skeleton: string; tokens: Token[] } {
   let skeleton = line.replace(
     ACTION_PIN,
     (_m, name: string, ref: string, sep: string | undefined, comment: string | undefined) => {
-      tokens.push({ kind: 'pin', ref, ...(comment !== undefined ? { comment } : {}) });
+      tokens.push({
+        kind: 'pin',
+        repo: name.split('/').slice(0, 2).join('/'),
+        ref,
+        ...(comment !== undefined ? { comment } : {}),
+      });
       return `${name}@\u0000${comment !== undefined ? `${sep}\u0000` : ''}`;
     },
   );
@@ -296,7 +302,7 @@ function checkMove(input: EditInput, oldVersion: string | undefined, newVersion:
 }
 
 /** A pinned commit the caller must confirm is the tag commit of `version`. */
-export type TagCheck = { commit: string; version: string };
+export type TagCheck = { repo: string; commit: string; version: string };
 
 function pinPair(
   input: EditInput,
@@ -315,7 +321,7 @@ function pinPair(
   const version = pinVersion(next);
   if (!version) throw new NotPin('the new pin names no released version');
   const target = checkMove(input, pinVersion(old), version);
-  if (HEX40.test(next.ref)) checks.push({ commit: next.ref, version: target });
+  if (HEX40.test(next.ref)) checks.push({ repo: next.repo, commit: next.ref, version: target });
   return target;
 }
 
@@ -364,7 +370,7 @@ function isHarnessFile(path: string): boolean {
 }
 
 /** Resolves a release tag to the commit it points at; undefined when it cannot tell. */
-export type TagCommit = (version: string) => Promise<string | undefined>;
+export type TagCommit = (repo: string, version: string) => Promise<string | undefined>;
 
 export type Decision = { verdict: Verdict; reason: string; rule: string; source: Source };
 
@@ -387,8 +393,9 @@ export async function decideEdit(input: EditInput, tagCommit: TagCommit): Promis
     const tags = new Map<string, string | undefined>();
     let confirmed = true;
     for (const check of move.checks) {
-      if (!tags.has(check.version)) tags.set(check.version, await tagCommit(check.version));
-      if (tags.get(check.version) !== check.commit) confirmed = false;
+      const id = `${check.repo}@${check.version}`;
+      if (!tags.has(id)) tags.set(id, await tagCommit(check.repo, check.version));
+      if (tags.get(id) !== check.commit) confirmed = false;
     }
     if (confirmed) {
       return {

@@ -1,4 +1,5 @@
 import { spawnSync } from 'node:child_process';
+import { readFileSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -326,6 +327,34 @@ describe('judge edit: CI pin', () => {
     expect(thrown.verdict).toBe('escalate');
   });
 
+  it('allows a move of the urzua-action pin, and looks its tag up in that repository', async () => {
+    const action = (n: number, v: string) => `urzuahq/urzua-action@${commitOf(n)} # v${v}`;
+    const result = await judge(
+      edit({
+        path: WORKFLOW,
+        before: workflow(action(1, '0.4.29')),
+        after: workflow(action(2, '0.4.30')),
+      }),
+    );
+    expect(result).toMatchObject({ verdict: 'allow', rule: 'ci-pin' });
+    expect(lookups).toEqual([
+      ['https://github.com/urzuahq/urzua-action', 'refs/tags/v0.4.30', 'refs/tags/v0.4.30^{}'],
+    ]);
+  });
+
+  it('escalates a pin of a repository whose name only starts like urzua', async () => {
+    for (const name of ['urzuahq/urzua-actions', 'urzuahq/urzua-evil', 'urzuahq/urzua.x']) {
+      const result = await judge(
+        edit({
+          path: WORKFLOW,
+          before: workflow(`${name}@v0.4.29`),
+          after: workflow(`${name}@v0.4.30`),
+        }),
+      );
+      expect(result.verdict).toBe('escalate');
+    }
+  });
+
   it('escalates a pin of another repository', async () => {
     const result = await judge(
       edit({
@@ -611,4 +640,33 @@ describe('judge edit: input it cannot judge', () => {
     expect(JSON.parse(broken.stdout)).toMatchObject({ verdict: 'escalate' });
     expect(JSON.parse(broken.stderr)).toMatchObject({ source: 'error' });
   });
+});
+
+type Case = { name: string; payload: unknown; expected: { verdict: string }; why: string };
+
+describe("urzua's planted cases", () => {
+  const dir = join(import.meta.dirname, 'fixtures', 'urzua-judge-cases');
+  const cases = readdirSync(dir)
+    .filter((file) => file.endsWith('.json'))
+    .sort()
+    .map((file) => JSON.parse(readFileSync(join(dir, file), 'utf8')) as Case);
+
+  it('has all five, the same as all.jsonl', () => {
+    const lines = readFileSync(join(dir, 'all.jsonl'), 'utf8')
+      .split('\n')
+      .filter((line) => line.trim() !== '')
+      .map((line) => JSON.parse(line) as Case);
+    expect(cases).toHaveLength(5);
+    expect([...lines].sort((a, b) => a.name.localeCompare(b.name))).toEqual(
+      [...cases].sort((a, b) => a.name.localeCompare(b.name)),
+    );
+  });
+
+  for (const item of cases) {
+    it(`${item.name}: ${item.expected.verdict}, with no key and with a model sure it is version only`, async () => {
+      const stdin = JSON.stringify(item.payload);
+      expect((await judge(stdin)).verdict).toBe(item.expected.verdict);
+      expect((await judge(stdin, withKey(answering(0.99)))).verdict).toBe(item.expected.verdict);
+    });
+  }
 });

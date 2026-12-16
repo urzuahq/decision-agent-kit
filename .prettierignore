@@ -11,3 +11,5 @@ docs/milestone/
 docs/epic/
 docs/evidence/
 .claude/
+# Copied verbatim from urzua; reformatting would make them differ from what urzua sends.
+tests/fixtures/urzua-judge-cases/
