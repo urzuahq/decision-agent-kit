@@ -1,5 +1,4 @@
 # Only the always-the-maintainer paths need the maintainer's review (decision 2607); everything else merges on green CI and an independent agent review.
-/.github/workflows/                @beauwilliams
 /.github/release-paths             @beauwilliams
 /.claude-plugin/plugin.json        @beauwilliams
 /.claude-plugin/marketplace.json   @beauwilliams
