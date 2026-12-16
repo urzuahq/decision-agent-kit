@@ -427,7 +427,6 @@ authority:
         - Accepted
       by: maintainers
     - paths:
-        - .github/workflows
         - .github/release-paths
         - .claude-plugin/plugin.json
         - .claude-plugin/marketplace.json

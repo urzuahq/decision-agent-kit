@@ -16,6 +16,10 @@ risk:
         - 'types/**'
         - 'examples/**'
         - 'skills/**'
+        # Workflows and agent rules merge on green and an independent agent review (decision 4104).
+        - '.github/workflows/**'
+        - 'AGENTS.md'
+        - 'CLAUDE.md'
       class: routine
     - paths:
         - 'eslint.config.js'
@@ -30,8 +34,6 @@ risk:
         - 'cli/hook.ts'
         - 'src/decision/**'
         - 'src/core/redact.ts'
-        - 'AGENTS.md'
-        - 'CLAUDE.md'
         - '.gitignore'
         - 'LICENSE'
         - '.claude/commands/**'
@@ -53,7 +55,6 @@ risk:
         - 'renovate.json'
       class: guarded
     - paths:
-        - '.github/workflows/**'
         - '.github/release-paths'
         - '.claude-plugin/plugin.json'
         - '.claude-plugin/marketplace.json'
