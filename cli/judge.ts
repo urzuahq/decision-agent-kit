@@ -11,6 +11,26 @@ import { DEFAULT_PROVIDER, PROVIDERS, type Provider } from '../src/decision/prov
 import { changeState, parseNumstat } from '../src/features/judge/change.ts';
 import { describeTool } from '../src/features/judge/describe.ts';
 import {
+  EDIT_BUDGET_MS,
+  EDIT_MODEL_MIN_LEFT_MS,
+  EDIT_MODEL_TIMEOUT_MS,
+  EDIT_PROMPT_VERSION,
+  EDIT_QUESTION,
+  EDIT_QUESTION_NAME,
+  InvalidEdit,
+  MAX_EDIT_INPUT_BYTES,
+  TAG_LOOKUP_TIMEOUT_MS,
+  URZUA_REPO_URL,
+  WOULD_ALLOW_AT,
+  asGitDiff,
+  decideEdit,
+  errorResult,
+  lineCounts,
+  parseEditInput,
+  versionOnlyScore,
+  type EditResult,
+} from '../src/features/judge/edit.ts';
+import {
   DEFAULT_THRESHOLD,
   JUDGE_QUESTION,
   PROMPT_VERSION,
@@ -44,16 +64,20 @@ export type Deps = {
   git: (cwd: string, args: string[]) => Promise<GitResult>;
   runCommand: (argv: string[]) => Promise<{ exitCode: number; stdout: string }>;
   readFile: (path: string) => string;
+  /** Standard input, for `edit`; at most MAX_EDIT_INPUT_BYTES and one byte more. */
+  readStdin?: () => Promise<string>;
+  /** Runs `git ls-remote` with these arguments, for `edit`; nodeLsRemote by default. */
+  lsRemote?: (args: string[]) => Promise<GitResult>;
 };
 
-export type Output = { stdout: string; exitCode: number };
+export type Output = { stdout: string; exitCode: number; stderr?: string };
 
 export const TIMEOUT_MS = 30_000;
 
 const PROVIDER_CHOICES = ['subq', 'jev'] as const;
 const CLASS_NAME = /^[A-Za-z0-9._-]{1,64}$/;
 const USAGE =
-  'usage: judge [check|score] --base <rev> [--head <rev>] [--provider subq|jev] [--threshold <0..1>] [--class <class>] | judge [check] --replay <file.jsonl> [--provider subq|jev] [--threshold <0..1>] [--class <class>]';
+  'usage: judge edit [--provider subq|jev] < edit.json | judge [check|score] --base <rev> [--head <rev>] [--provider subq|jev] [--threshold <0..1>] [--class <class>] | judge [check] --replay <file.jsonl> [--provider subq|jev] [--threshold <0..1>] [--class <class>]';
 
 class NotRun extends Error {
   readonly kind: ErrorKind;
@@ -373,12 +397,158 @@ async function replay(options: Options, file: string, deps: Deps): Promise<Outpu
   return { stdout: `${lines.join('\n')}\n`, exitCode: summary.not_run > 0 ? 2 : 0 };
 }
 
+function parseEditArgs(argv: readonly string[], env: Deps['env']): Provider {
+  let providerId = env.DECISION_AGENT_KIT_PROVIDER ?? DEFAULT_PROVIDER;
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i] as string;
+    const [flag, inline] = arg.split(/=(.*)/s, 2);
+    if (flag !== '--provider') throw new NotRun('usage', `unknown argument ${arg}`);
+    const value = inline ?? argv[++i];
+    if (value === undefined) throw new NotRun('usage', '--provider needs a value');
+    providerId = value;
+  }
+  if (!(PROVIDER_CHOICES as readonly string[]).includes(providerId)) {
+    throw new NotRun('usage', `--provider must be one of ${PROVIDER_CHOICES.join(', ')}`);
+  }
+  return PROVIDERS[providerId as (typeof PROVIDER_CHOICES)[number]];
+}
+
+/** Asks the model about an edit the rules escalated; it can only add advice, never allow. */
+async function adviseEdit(
+  result: EditResult,
+  input: { path: string; diff: string },
+  provider: Provider,
+  deps: Deps,
+  started: number,
+): Promise<EditResult> {
+  const key = await loadKey(deps, provider);
+  if ('missing' in key) return result;
+  const left = EDIT_BUDGET_MS - (deps.now().getTime() - started);
+  if (left < EDIT_MODEL_MIN_LEFT_MS) {
+    return { ...result, model_error: `skipped: ${Math.max(0, left)} ms left of the time limit` };
+  }
+  const controller = new AbortController();
+  try {
+    const { state } = changeState(
+      {
+        files: [{ path: input.path, ...lineCounts(input.diff) }],
+        diff: asGitDiff(input.path, input.diff),
+      },
+      createRedactor(),
+    );
+    const ask = createAsker({
+      apiKey: key.key,
+      fetch: deps.fetch,
+      sleep: (ms) => deps.sleep(ms),
+      url: provider.url,
+      model: provider.model,
+      maxRetries: 0,
+    });
+    const asking = ask(state, { [EDIT_QUESTION_NAME]: EDIT_QUESTION });
+    asking.catch(() => {});
+    const timeoutMs = Math.min(deps.timeoutMs ?? EDIT_MODEL_TIMEOUT_MS, EDIT_MODEL_TIMEOUT_MS);
+    const timer = deps.sleep(timeoutMs, controller.signal).then(
+      () => 'timed out' as const,
+      () => new Promise<never>(() => {}),
+    );
+    const answered = await Promise.race([asking, timer]);
+    if (answered === 'timed out') throw new Error(`timed out after ${timeoutMs} ms`);
+    const p = versionOnlyScore(answered.answers[EDIT_QUESTION_NAME]);
+    if (p === undefined) throw new Error('the answer has no probability for version_only');
+    return {
+      ...result,
+      model: {
+        provider: provider.id,
+        model: provider.model,
+        prompt_version: EDIT_PROMPT_VERSION,
+        p_version_only: p,
+        would_allow: p >= WOULD_ALLOW_AT,
+      },
+    };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    return { ...result, model_error: withoutKey(createRedactor()(message), key.key).slice(0, 300) };
+  } finally {
+    controller.abort();
+  }
+}
+
+/** The commit a release tag points at (the peeled commit of an annotated tag), or undefined. */
+async function tagCommit(deps: Deps, version: string): Promise<string | undefined> {
+  const tag = `refs/tags/v${version.replace(/^v/, '')}`;
+  try {
+    const result = await (deps.lsRemote ?? nodeLsRemote)([URZUA_REPO_URL, tag, `${tag}^{}`]);
+    if (result.exitCode !== 0) return undefined;
+    const refs = new Map(
+      result.stdout
+        .split('\n')
+        .map((line) => line.split('\t'))
+        .filter((parts): parts is [string, string] => parts.length === 2)
+        .map(([sha, ref]) => [ref.trim(), sha.trim()]),
+    );
+    const commit = refs.get(`${tag}^{}`) ?? refs.get(tag);
+    return commit && /^[0-9a-f]{40}$/.test(commit) ? commit : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function editOutput(result: EditResult, exitCode: number): Output {
+  const reason = `${result.rule}: ${result.reason}`.replace(/[\r\n]+/g, ' ').slice(0, 2000);
+  return {
+    stdout: `${JSON.stringify({ verdict: result.verdict, reason })}\n`,
+    stderr: `${JSON.stringify(result)}\n`,
+    exitCode,
+  };
+}
+
+/** Never allows on a failure: invalid input or any error escalates (ADR-4). */
+async function judgeEdit(argv: readonly string[], deps: Deps): Promise<Output> {
+  const started = deps.now().getTime();
+  const provider = parseEditArgs(argv, deps.env);
+  let result: EditResult;
+  try {
+    if (!deps.readStdin) throw new InvalidEdit('no input was given');
+    const text = await deps.readStdin();
+    if (Buffer.byteLength(text, 'utf8') > MAX_EDIT_INPUT_BYTES) {
+      throw new InvalidEdit('the input is over 8 MB');
+    }
+    const input = parseEditInput(text);
+    result = await decideEdit(input, (version) => tagCommit(deps, version));
+    if (result.rule === 'needs-person') {
+      result = await adviseEdit(result, input, provider, deps, started);
+    }
+    // Only the rules may allow; whatever ran after them, the verdict they gave stands.
+    if (result.verdict === 'allow' && result.source !== 'rule') throw new Error('not a rule allow');
+  } catch (error) {
+    result =
+      error instanceof InvalidEdit
+        ? errorResult(error.message, 'invalid-input')
+        : errorResult('an internal error');
+  }
+  return editOutput(result, 0);
+}
+
 /** Never throws. Exit 0 for a pass, a describe or any score, 1 for a hold, 2 when it could not run. */
 export async function run(argv: readonly string[], deps: Deps): Promise<Output> {
   try {
     if (argv[0] === 'describe') {
       if (argv.length > 1) throw new NotRun('usage', 'describe takes no argument');
       return { stdout: `${JSON.stringify(describeTool(deps.version))}\n`, exitCode: 0 };
+    }
+    if (argv[0] === 'edit') {
+      try {
+        return await judgeEdit(argv.slice(1), deps);
+      } catch (error) {
+        const usage = error instanceof NotRun;
+        return editOutput(
+          errorResult(
+            usage ? `${error.message}; ${USAGE}` : 'an internal error',
+            usage ? 'usage' : 'error',
+          ),
+          usage ? 2 : 0,
+        );
+      }
     }
     const scoring = argv[0] === 'score';
     const options = parseArgs(scoring || argv[0] === 'check' ? argv.slice(1) : argv, deps.env);
@@ -434,6 +604,22 @@ export const nodeGit: Deps['git'] = (cwd, args) =>
     );
   });
 
+const nodeLsRemote = (args: string[]): Promise<GitResult> =>
+  new Promise((done) => {
+    execFile(
+      'git',
+      ['ls-remote', ...args],
+      {
+        encoding: 'utf8',
+        timeout: TAG_LOOKUP_TIMEOUT_MS,
+        env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
+      },
+      (error, stdout, stderr) => {
+        done({ exitCode: error ? 1 : 0, stdout, stderr });
+      },
+    );
+  });
+
 const nodeFetch: Fetch = async (url, init) => {
   const response = await fetch(url, init);
   return { status: response.status, ok: response.ok, text: await response.text() };
@@ -462,6 +648,18 @@ function write(stream: NodeJS.WriteStream, text: string): Promise<void> {
   });
 }
 
+async function readStdin(): Promise<string> {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of process.stdin as AsyncIterable<Buffer>) {
+    chunks.push(chunk);
+    size += chunk.length;
+    // One byte over the cap is enough for the parser to refuse it.
+    if (size > MAX_EDIT_INPUT_BYTES) break;
+  }
+  return Buffer.concat(chunks).toString('utf8');
+}
+
 async function main(): Promise<void> {
   const version = (
     JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as {
@@ -478,7 +676,9 @@ async function main(): Promise<void> {
     git: nodeGit,
     runCommand,
     readFile: (path) => readFileSync(path, 'utf8'),
+    readStdin,
   });
+  await write(process.stderr, output.stderr ?? '');
   await write(process.stdout, output.stdout);
   // A timeout timer that lost the race would otherwise hold the process open.
   process.exit(output.exitCode);

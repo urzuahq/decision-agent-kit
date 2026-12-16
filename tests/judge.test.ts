@@ -721,7 +721,7 @@ describe('judge describe', () => {
         exit_codes: { code: number }[];
       },
     ];
-    expect(described.commands.map((c) => c.name)).toEqual(['check', 'score']);
+    expect(described.commands.map((c) => c.name)).toEqual(['check', 'score', 'edit']);
     const scoreArgs = (described.commands[1] as { args: { name: string }[] }).args;
     expect(scoreArgs.find((a) => a.name === '--base')).toMatchObject({ required: true });
     expect(scoreArgs.map((a) => a.name)).not.toContain('--replay');
