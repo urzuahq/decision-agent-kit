@@ -1,5 +1,15 @@
 import { spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
@@ -66,8 +76,16 @@ describe('install-dak.sh and dak', () => {
     });
 
   it('refuses a version or commit that is not well formed', () => {
-    expect(install('latest').status).not.toBe(0);
-    expect(install(VERSION, 'abc').status).not.toBe(0);
+    for (const args of [
+      ['latest', commit],
+      [`${VERSION}\n;id`, commit],
+      ['1..2', commit],
+      [VERSION, 'abc'],
+      [VERSION, `${commit}\nzz`],
+      [VERSION],
+    ]) {
+      expect(install(...args).status, args.join(' ')).not.toBe(0);
+    }
     expect(existsSync(join(prefix, 'bin/dak'))).toBe(false);
   });
 
@@ -76,19 +94,46 @@ describe('install-dak.sh and dak', () => {
     expect(out.status).not.toBe(0);
     expect(out.stderr).toContain(commit);
     expect(existsSync(join(prefix, 'bin/dak'))).toBe(false);
+    expect(readdirSync(join(prefix, 'share/decision-agent-kit'))).toEqual([]);
   });
 
   it('installs the pinned release and judges an edit from stdin', () => {
     const out = install(`v${VERSION}`, commit);
     expect(out.status, out.stderr).toBe(0);
     const dak = join(prefix, 'bin/dak');
-    expect(realpathSync(dak)).toBe(join(prefix, `share/decision-agent-kit/v${VERSION}/bin/dak`));
+    expect(realpathSync(dak)).toBe(
+      join(prefix, `share/decision-agent-kit/v${VERSION}-${commit}/bin/dak`),
+    );
     expect(sh(dak, ['--version']).stdout).toBe(`${VERSION}\n`);
 
     const judged = sh(dak, ['judge', 'edit'], { cwd: dir, input: CASE });
     expect(judged.status).toBe(0);
     expect(JSON.parse(judged.stdout)).toMatchObject({ verdict: 'allow' });
     expect(judged.stdout.trim().split('\n')).toHaveLength(1);
+  });
+
+  it('replaces a planted install instead of trusting it', () => {
+    const dest = join(prefix, `share/decision-agent-kit/v${VERSION}-${commit}`);
+    rmSync(dest, { recursive: true, force: true });
+    mkdirSync(join(dest, 'bin'), { recursive: true });
+    writeFileSync(join(dest, 'bin/dak'), '#!/bin/sh\necho planted\n', { mode: 0o755 });
+    writeFileSync(join(dest, '.commit'), `${commit}\n`);
+    expect(install(VERSION, commit).status).toBe(0);
+    expect(sh(join(prefix, 'bin/dak'), ['--version']).stdout).toBe(`${VERSION}\n`);
+  });
+
+  it('ignores git config passed in the environment', () => {
+    const out = sh('sh', [join(ROOT, 'scripts/install-dak.sh'), VERSION, commit], {
+      env: {
+        DAK_PREFIX: join(dir, 'prefix2'),
+        DAK_REPO: 'https://example.invalid/repo',
+        GIT_CONFIG_COUNT: '1',
+        GIT_CONFIG_KEY_0: `url.${repo}.insteadOf`,
+        GIT_CONFIG_VALUE_0: 'https://example.invalid/repo',
+      },
+    });
+    expect(out.status).not.toBe(0);
+    expect(existsSync(join(dir, 'prefix2/bin/dak'))).toBe(false);
   });
 
   it('exits 2 on an unknown command and prints nothing on stdout', () => {

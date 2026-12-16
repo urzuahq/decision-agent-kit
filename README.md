@@ -213,7 +213,7 @@ skipped adds a `failed` line instead, and one with no summary messages writes no
 Callers run the installed, pinned entry point rather than a path into a checkout:
 
 ```sh
-scripts/install-dak.sh 0.3.0 <commit of v0.3.0>   # clones tag v0.3.0, checks the commit, links ~/.local/bin/dak
+scripts/install-dak.sh 0.3.0 <commit of v0.3.0>
 ```
 
 ```yaml
@@ -223,9 +223,11 @@ harness:
       judge: { command: [dak, judge, edit], timeout_s: 10, on_error: escalate }
 ```
 
-`install-dak.sh <version> [<commit>]` needs Node 24 or later and git. It installs into
-`~/.local/share/decision-agent-kit/v<version>` (or under `DAK_PREFIX`), without the user's git config,
-refuses a tag whose commit is not the one given, and points `~/.local/bin/dak` at that version.
+`install-dak.sh <version> <commit>` needs Node 24 or later and git. Every run clones the tag afresh
+without the user's git config or `GIT_*` variables, refuses it unless it is that commit and holds that
+version, replaces `~/.local/share/decision-agent-kit/v<version>-<commit>` (or the same under
+`DAK_PREFIX`) with it, and points `~/.local/bin/dak` there. The judge is only as trustworthy as that
+directory: an agent that can write to it can change the verdict.
 `dak judge <args>` runs `cli/judge.ts <args>` and adds nothing to standard output. It reads one JSON object in the
 `urzua.judge/1` schema on standard input: `schema`, `path`, `tool`, `actor`, `repo`, `gate`,
 `before`, `after`, `diff`, `urzua_version`, `released_versions` and `harness_update`. It prints
