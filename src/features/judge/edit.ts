@@ -240,6 +240,8 @@ const VERSION_VALUE =
   /(^|[\s{,])(URZUA_VERSION)(\s*:\s*)(["']?)(v?\d+\.\d+\.\d+[0-9A-Za-z.+-]*)\4(?=\s|$|,|})/g;
 const SHA_VALUE = /(^|[\s{,])(URZUA_SHA256)(\s*:\s*)(["']?)([0-9a-fA-F]{64})\4(?=\s|$|,|})/g;
 
+const PLACEHOLDERS = ['\u0000', '\u0001', '\u0002'];
+
 type Token =
   | { kind: 'pin'; repo: string; ref: string; comment?: string }
   | { kind: 'version'; value: string }
@@ -354,7 +356,7 @@ export function ciPin(input: EditInput): PinMove | undefined {
     for (let i = 0; i < before.length; i++) {
       if (before[i] === after[i]) continue;
       // The tokenizer's placeholders must not already be in the text.
-      if (/[\u0000-\u0002]/.test(`${before[i]}${after[i]}`)) return undefined;
+      if (PLACEHOLDERS.some((c) => `${before[i]}${after[i]}`.includes(c))) return undefined;
       const old = tokenize(before[i] as string);
       const next = tokenize(after[i] as string);
       if (old.skeleton !== next.skeleton || old.tokens.length !== next.tokens.length) {
