@@ -2,7 +2,6 @@
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import { setTimeout as nodeSleep } from 'node:timers/promises';
 
@@ -611,8 +610,8 @@ export const nodeGit: Deps['git'] = (cwd, args) =>
   });
 
 /**
- * How `git ls-remote` runs: outside the repo and without inherited git config or GIT_* variables,
- * so an agent's `url.*.insteadOf` cannot redirect the tag lookup.
+ * How `git ls-remote` runs: from `/`, where no user can plant a `.git`, and without inherited git
+ * config or GIT_* variables, so an agent's `url.*.insteadOf` cannot redirect the tag lookup.
  */
 export function lsRemoteCommand(
   args: string[],
@@ -621,7 +620,7 @@ export function lsRemoteCommand(
   const clean = Object.fromEntries(Object.entries(env).filter(([name]) => !/^GIT_/i.test(name)));
   return {
     argv: ['-c', 'protocol.allow=never', '-c', 'protocol.https.allow=always', 'ls-remote', ...args],
-    cwd: tmpdir(),
+    cwd: '/',
     env: {
       ...clean,
       GIT_TERMINAL_PROMPT: '0',

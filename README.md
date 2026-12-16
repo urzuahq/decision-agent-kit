@@ -208,7 +208,25 @@ skipped adds a `failed` line instead, and one with no summary messages writes no
 ## Judging an edit to a protected path
 
 `node cli/judge.ts edit` is the judge urzua's harness calls before an agent edits a protected path
-(urzua's `harness.guardrails.protected-paths.judge`). It reads one JSON object in the
+(urzua's `harness.guardrails.protected-paths.judge`).
+
+Callers run the installed, pinned entry point rather than a path into a checkout:
+
+```sh
+scripts/install-dak.sh 0.3.0 <commit of v0.3.0>   # clones tag v0.3.0, checks the commit, links ~/.local/bin/dak
+```
+
+```yaml
+harness:
+  guardrails:
+    protected-paths:
+      judge: { command: [dak, judge, edit], timeout_s: 10, on_error: escalate }
+```
+
+`install-dak.sh <version> [<commit>]` needs Node 24 or later and git. It installs into
+`~/.local/share/decision-agent-kit/v<version>` (or under `DAK_PREFIX`), without the user's git config,
+refuses a tag whose commit is not the one given, and points `~/.local/bin/dak` at that version.
+`dak judge <args>` runs `cli/judge.ts <args>` and adds nothing to standard output. It reads one JSON object in the
 `urzua.judge/1` schema on standard input: `schema`, `path`, `tool`, `actor`, `repo`, `gate`,
 `before`, `after`, `diff`, `urzua_version`, `released_versions` and `harness_update`. It prints
 `{"verdict": ..., "reason": ...}` and a newline on standard output and exits 0 for every verdict;

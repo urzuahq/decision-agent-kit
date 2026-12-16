@@ -165,7 +165,7 @@ export function parseEditInput(text: string): EditInput {
 /** Every file under .garita/ and any .urzua/config file configures the gates. */
 function isConfigFile(path: string): boolean {
   const lower = path.toLowerCase();
-  return lower.startsWith('.garita/') || /^\.urzua\/config(\.[^/]*)?$/.test(lower);
+  return lower.startsWith('.garita/') || lower.startsWith('.urzua/config');
 }
 const WEAKENING_KEYS = [
   'acceptance',
@@ -294,6 +294,7 @@ function pinVersion(token: Extract<Token, { kind: 'pin' }>): string | undefined 
 function exactRelease(input: EditInput, text: string, bare: boolean): string | undefined {
   return input.released.find((release) => {
     const plain = release.replace(/^v/, '');
+    if (!/^\d+\.\d+\.\d+$/.test(plain)) return false;
     return text === `v${plain}` || (bare && text === plain);
   });
 }

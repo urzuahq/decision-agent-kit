@@ -458,6 +458,18 @@ describe('judge edit: exact release names', () => {
     expect(result.verdict).toBe('escalate');
   });
 
+  it('escalates a move to a prerelease, even when it is listed', async () => {
+    const result = await judge(
+      edit({
+        path: WORKFLOW,
+        before: plain('urzuahq/urzua-action@v0.4.29'),
+        after: plain('urzuahq/urzua-action@v0.5.0-rc.1'),
+        released_versions: ['0.5.0-rc.1', '0.4.29'],
+      }),
+    );
+    expect(result.verdict).toBe('escalate');
+  });
+
   it('escalates URZUA_VERSION with build metadata', async () => {
     const line = (v: string) => `env:\n  URZUA_VERSION: ${v}\n`;
     const result = await judge(
@@ -498,7 +510,7 @@ describe('judge edit: tag lookup', () => {
         git_config_parameters: "'url.x.insteadof'='y'",
       },
     );
-    expect(command.cwd).toBe(tmpdir());
+    expect(command.cwd).toBe('/');
     expect(command.env).toEqual({
       PATH: '/usr/bin',
       GIT_TERMINAL_PROMPT: '0',
@@ -558,13 +570,16 @@ describe('judge edit: gate config', () => {
     });
   }
 
-  it.each(['.urzua/config.json', '.garita/policy.yaml', '.GARITA/x'])(
-    'escalates %s even when it equals released output',
-    async (path) => {
-      const result = await judge(edit({ path, after: 'x', harness_update: update('0.4.30', 'x') }));
-      expect(result).toMatchObject({ verdict: 'escalate', rule: 'config' });
-    },
-  );
+  it.each([
+    '.urzua/config.json',
+    '.urzua/config.d/a.yaml',
+    '.urzua/configs.yaml',
+    '.garita/policy.yaml',
+    '.GARITA/x',
+  ])('escalates %s even when it equals released output', async (path) => {
+    const result = await judge(edit({ path, after: 'x', harness_update: update('0.4.30', 'x') }));
+    expect(result).toMatchObject({ verdict: 'escalate', rule: 'config' });
+  });
 
   it('escalates a config file even when it equals released output', async () => {
     const result = await judge(
