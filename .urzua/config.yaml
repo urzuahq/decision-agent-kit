@@ -250,6 +250,9 @@ record_types:
       - Depends-on
       - Blocks
       - Implements
+      - Priority
+      - Target
+      - Estimate
     pointer_fields:
       - name: Epic
         targets:
@@ -262,6 +265,13 @@ record_types:
     relation_fields:
       date: Date
       author: Author
+    # P0 now (this week, at most three; the first is the headline), P1 next (about two weeks),
+    # P2 later, P3 someday. `urzua roadmap` orders by Priority, then Target.
+    schedule:
+      priority: Priority
+      priority_order: [P0, P1, P2, P3]
+      target: Target
+      estimate: Estimate
     statuses:
       values:
         - Planned
