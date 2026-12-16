@@ -421,6 +421,17 @@ describe('judge edit: CI pin', () => {
     expect(result.verdict).toBe('escalate');
   });
 
+  it.each(['version', 'urzua-version', 'urzua_version', 'VERSION'])(
+    'escalates a move of a plain %s key',
+    async (key) => {
+      const line = (v: string) => `steps:\n  - with:\n      ${key}: ${v}\n`;
+      const result = await judge(
+        edit({ path: WORKFLOW, before: line('0.4.29'), after: line('0.4.30') }),
+      );
+      expect(result.verdict).toBe('escalate');
+    },
+  );
+
   it('does not take another tool version for an urzua pin', async () => {
     const line = (v: string) => `steps:\n  - with:\n      node-version: ${v}\n`;
     const result = await judge(

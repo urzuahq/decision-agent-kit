@@ -238,9 +238,8 @@ function releasedOutput(input: EditInput): string | undefined {
 const ACTION_PIN =
   /(?<![A-Za-z0-9_./-])(urzuahq\/urzua(?:-action)?(?![A-Za-z0-9_.-])(?:\/[A-Za-z0-9._/-]*)?)@([0-9A-Za-z._-]+)(?:(\s+#\s*)(v?\d+\.\d+\.\d+\S*))?/g;
 const VERSION_VALUE =
-  /(^|[\s{,])((?:URZUA_|urzua[-_])?(?:VERSION|version))(\s*:\s*)(["']?)(v?\d+\.\d+\.\d+[0-9A-Za-z.+-]*)\4(?=\s|$|,|})/g;
-const SHA_VALUE =
-  /(^|[\s{,])((?:URZUA_|urzua[-_])?(?:SHA256|sha256))(\s*:\s*)(["']?)([0-9a-fA-F]{64})\4(?=\s|$|,|})/g;
+  /(^|[\s{,])(URZUA_VERSION)(\s*:\s*)(["']?)(v?\d+\.\d+\.\d+[0-9A-Za-z.+-]*)\4(?=\s|$|,|})/g;
+const SHA_VALUE = /(^|[\s{,])(URZUA_SHA256)(\s*:\s*)(["']?)([0-9a-fA-F]{64})\4(?=\s|$|,|})/g;
 
 type Token =
   | { kind: 'pin'; repo: string; ref: string; comment?: string }
