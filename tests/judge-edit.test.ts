@@ -5,7 +5,7 @@ import { join } from 'node:path';
 
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { run, type Deps } from '../cli/judge.ts';
+import { lsRemoteCommand, run, type Deps } from '../cli/judge.ts';
 import type { Fetch } from '../src/decision/client.ts';
 import { PROVIDERS } from '../src/decision/providers.ts';
 import {
@@ -441,6 +441,80 @@ describe('judge edit: CI pin', () => {
   });
 });
 
+describe('judge edit: exact release names', () => {
+  const plain = (v: string) => `name: ci\njobs:\n  c:\n    steps:\n      - uses: ${v}\n`;
+  const cases: [string, string, string][] = [
+    ['a padded tag', 'urzuahq/urzua-action@v0.4.29', 'urzuahq/urzua-action@v00.04.030'],
+    ['a ref without v', 'urzuahq/urzua@0.4.29 # 0.4.29', 'urzuahq/urzua@0.4.30 # 0.4.30'],
+    ['build metadata on a tag', 'urzuahq/urzua-action@v0.4.29', 'urzuahq/urzua-action@v0.4.30+x'],
+    [
+      'a comment without v on a commit',
+      `urzuahq/urzua-action@${commitOf(1)} # v0.4.29`,
+      `urzuahq/urzua-action@${commitOf(2)} # 0.4.30`,
+    ],
+  ];
+  it.each(cases)('escalates %s', async (_name, from, to) => {
+    const result = await judge(edit({ path: WORKFLOW, before: plain(from), after: plain(to) }));
+    expect(result.verdict).toBe('escalate');
+  });
+
+  it('escalates URZUA_VERSION with build metadata', async () => {
+    const line = (v: string) => `env:\n  URZUA_VERSION: ${v}\n`;
+    const result = await judge(
+      edit({ path: WORKFLOW, before: line('0.4.29'), after: line('0.4.30+--x.y') }),
+    );
+    expect(result.verdict).toBe('escalate');
+  });
+
+  it('allows URZUA_VERSION bare or with v', async () => {
+    for (const v of ['0.4.30', 'v0.4.30']) {
+      const line = (x: string) => `env:\n  URZUA_VERSION: ${x}\n`;
+      const result = await judge(edit({ path: WORKFLOW, before: line('0.4.29'), after: line(v) }));
+      expect(result).toMatchObject({ verdict: 'allow', rule: 'ci-pin' });
+    }
+  });
+
+  it('escalates a line that holds a placeholder character', async () => {
+    const result = await judge(
+      edit({
+        path: WORKFLOW,
+        before: 'x: URZUA_VERSION: \u0001 URZUA_VERSION: 0.4.29\n',
+        after: 'x: URZUA_VERSION: 0.4.30 URZUA_VERSION: \u0001\n',
+      }),
+    );
+    expect(result.verdict).toBe('escalate');
+  });
+});
+
+describe('judge edit: tag lookup', () => {
+  it('runs outside the repo with no inherited git config', () => {
+    const command = lsRemoteCommand(
+      ['https://github.com/urzuahq/urzua-action', 'refs/tags/v0.4.30'],
+      {
+        PATH: '/usr/bin',
+        GIT_DIR: '/work/repo/.git',
+        GIT_CONFIG_COUNT: '1',
+        GIT_CONFIG_KEY_0: 'url.file:///evil.insteadOf',
+        git_config_parameters: "'url.x.insteadof'='y'",
+      },
+    );
+    expect(command.cwd).toBe(tmpdir());
+    expect(command.env).toEqual({
+      PATH: '/usr/bin',
+      GIT_TERMINAL_PROMPT: '0',
+      GIT_CONFIG_NOSYSTEM: '1',
+      GIT_CONFIG_GLOBAL: '/dev/null',
+    });
+    expect(command.argv.slice(0, 5)).toEqual([
+      '-c',
+      'protocol.allow=never',
+      '-c',
+      'protocol.https.allow=always',
+      'ls-remote',
+    ]);
+  });
+});
+
 describe('judge edit: gate config', () => {
   const config = (paths: string, acceptance = 'required') =>
     `acceptance: ${acceptance}\nprotected-paths:\n${paths}`;
@@ -483,6 +557,14 @@ describe('judge edit: gate config', () => {
       }
     });
   }
+
+  it.each(['.urzua/config.json', '.garita/policy.yaml', '.GARITA/x'])(
+    'escalates %s even when it equals released output',
+    async (path) => {
+      const result = await judge(edit({ path, after: 'x', harness_update: update('0.4.30', 'x') }));
+      expect(result).toMatchObject({ verdict: 'escalate', rule: 'config' });
+    },
+  );
 
   it('escalates a config file even when it equals released output', async () => {
     const result = await judge(

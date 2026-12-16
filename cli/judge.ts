@@ -2,6 +2,7 @@
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import { setTimeout as nodeSleep } from 'node:timers/promises';
 
@@ -609,16 +610,34 @@ export const nodeGit: Deps['git'] = (cwd, args) =>
     );
   });
 
+/**
+ * How `git ls-remote` runs: outside the repo and without inherited git config or GIT_* variables,
+ * so an agent's `url.*.insteadOf` cannot redirect the tag lookup.
+ */
+export function lsRemoteCommand(
+  args: string[],
+  env: NodeJS.ProcessEnv,
+): { argv: string[]; cwd: string; env: NodeJS.ProcessEnv } {
+  const clean = Object.fromEntries(Object.entries(env).filter(([name]) => !/^GIT_/i.test(name)));
+  return {
+    argv: ['-c', 'protocol.allow=never', '-c', 'protocol.https.allow=always', 'ls-remote', ...args],
+    cwd: tmpdir(),
+    env: {
+      ...clean,
+      GIT_TERMINAL_PROMPT: '0',
+      GIT_CONFIG_NOSYSTEM: '1',
+      GIT_CONFIG_GLOBAL: '/dev/null',
+    },
+  };
+}
+
 const nodeLsRemote = (args: string[]): Promise<GitResult> =>
   new Promise((done) => {
+    const command = lsRemoteCommand(args, process.env);
     execFile(
       'git',
-      ['ls-remote', ...args],
-      {
-        encoding: 'utf8',
-        timeout: TAG_LOOKUP_TIMEOUT_MS,
-        env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
-      },
+      command.argv,
+      { encoding: 'utf8', timeout: TAG_LOOKUP_TIMEOUT_MS, cwd: command.cwd, env: command.env },
       (error, stdout, stderr) => {
         done({ exitCode: error ? 1 : 0, stdout, stderr });
       },

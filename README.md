@@ -220,15 +220,15 @@ The rules, in order; the first that matches decides:
 
 1. Input that cannot be judged (not JSON, another schema, a missing, absolute or `..` path,
    ill-typed fields, over 8 MB) and any error escalate.
-2. `config`: any edit to `.urzua/config.yaml` or `.garita/config.yaml` (or `.yml`) escalates, and the
+2. `config`: any edit to a `.urzua/config` file or to anything under `.garita/` escalates, and the
    reason names `acceptance`, `authority`, `protected-paths`, `guardrails`, `risk` or `checks` when the
    edit touches them.
 3. `released-output`: allowed when `harness_update` says a released version not older than the
    installed urzua writes this path, and `after` is exactly that text. A deletion never matches.
 4. `ci-pin`: allowed when a workflow under `.github/workflows/` changes only its `urzuahq/urzua` or `urzuahq/urzua-action` pin,
-   with its `# vX.Y.Z` comment and any `URZUA_VERSION` and `URZUA_SHA256` values, to one released version no older than before. A pinned commit
-   must be that release's tag commit, checked with `git ls-remote` against the repository the pin names, which
-   sends only the tag name; a failed lookup escalates.
+   with its `# vX.Y.Z` comment and any `URZUA_VERSION` and `URZUA_SHA256` values, to one released version no older than before. A ref or comment must read exactly `v<version>`. A pinned commit
+   must be that release's tag commit, checked with `git ls-remote` against the repository the pin names, run outside the repo with no
+   inherited git config and sending only the tag name; a failed lookup escalates.
 5. `harness-file`: other edits to `.urzua/cache/`, `.urzua/harness.lock`, an override log under
    `.urzua/` or `.git/` escalate.
 6. `needs-person`: everything else escalates.

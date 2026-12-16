@@ -162,12 +162,11 @@ export function parseEditInput(text: string): EditInput {
   };
 }
 
-const CONFIG_FILES = new Set([
-  '.urzua/config.yaml',
-  '.urzua/config.yml',
-  '.garita/config.yaml',
-  '.garita/config.yml',
-]);
+/** Every file under .garita/ and any .urzua/config file configures the gates. */
+function isConfigFile(path: string): boolean {
+  const lower = path.toLowerCase();
+  return lower.startsWith('.garita/') || /^\.urzua\/config(\.[^/]*)?$/.test(lower);
+}
 const WEAKENING_KEYS = [
   'acceptance',
   'authority',
@@ -289,8 +288,21 @@ function pinVersion(token: Extract<Token, { kind: 'pin' }>): string | undefined 
   return SEMVER.test(token.ref) && token.ref.startsWith('v') ? token.ref : undefined;
 }
 
-function checkMove(input: EditInput, oldVersion: string | undefined, newVersion: string): string {
-  const release = releasedVersion(input, newVersion);
+/** The release `text` names exactly: `v<release>`, or bare `<release>` where allowed. */
+function exactRelease(input: EditInput, text: string, bare: boolean): string | undefined {
+  return input.released.find((release) => {
+    const plain = release.replace(/^v/, '');
+    return text === `v${plain}` || (bare && text === plain);
+  });
+}
+
+function checkMove(
+  input: EditInput,
+  oldVersion: string | undefined,
+  newVersion: string,
+  bare: boolean,
+): string {
+  const release = exactRelease(input, newVersion, bare);
   if (!release) throw new NotPin(`${newVersion} is not a released urzua version`);
   const from = oldVersion ? parseSemver(oldVersion) : undefined;
   if (!from) throw new NotPin('the old pin names no version to compare with');
@@ -313,13 +325,13 @@ function pinPair(
   if (old.kind === 'sha') return undefined;
   if (old.kind === 'version' && next.kind === 'version') {
     if (old.value === next.value) return undefined;
-    return checkMove(input, old.value, next.value);
+    return checkMove(input, old.value, next.value, true);
   }
   if (old.kind !== 'pin' || next.kind !== 'pin') throw new NotPin('the pins differ in kind');
   if (old.ref === next.ref && old.comment === next.comment) return undefined;
   const version = pinVersion(next);
   if (!version) throw new NotPin('the new pin names no released version');
-  const target = checkMove(input, pinVersion(old), version);
+  const target = checkMove(input, pinVersion(old), version, false);
   if (HEX40.test(next.ref)) checks.push({ repo: next.repo, commit: next.ref, version: target });
   return target;
 }
@@ -341,6 +353,8 @@ export function ciPin(input: EditInput): PinMove | undefined {
   try {
     for (let i = 0; i < before.length; i++) {
       if (before[i] === after[i]) continue;
+      // The tokenizer's placeholders must not already be in the text.
+      if (/[\u0000-\u0002]/.test(`${before[i]}${after[i]}`)) return undefined;
       const old = tokenize(before[i] as string);
       const next = tokenize(after[i] as string);
       if (old.skeleton !== next.skeleton || old.tokens.length !== next.tokens.length) {
@@ -375,7 +389,7 @@ export type Decision = { verdict: Verdict; reason: string; rule: string; source:
 
 /** Rules 2 to 6: what code settles from facts. Rule 6's escalate is final; the model only advises. */
 export async function decideEdit(input: EditInput, tagCommit: TagCommit): Promise<Decision> {
-  if (CONFIG_FILES.has(input.path.toLowerCase())) return configResult(input);
+  if (isConfigFile(input.path)) return configResult(input);
 
   const release = releasedOutput(input);
   if (release) {
