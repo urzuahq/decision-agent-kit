@@ -5,6 +5,24 @@ adds them here under the new version (ADR-14).
 
 ## Unreleased
 
+## 0.3.0
+
+This release adds a second judge, for an agent's edit to a protected path, and a `dak` command to
+call it by. The stop check, compaction and the change judge behave as they did in 0.2.0.
+
+- **Judge an edit to a protected path.** `dak judge edit` (or `node cli/judge.ts edit`) is the judge
+  urzua's harness calls before an agent edits a protected path. It reads one `urzua.judge/1` object
+  on standard input and prints one verdict. It allows only urzua's own released output and a CI pin
+  moved to an exact released urzua version whose tag commit checks out. It escalates everything
+  else, including every edit to `.urzua/config*` and `.garita/`.
+- **A model never allows.** With a key set, the judge may ask the provider whether the edit is only
+  a version update, and adds the answer to an escalation as advice. The verdict stays the rule's.
+- **Install a pinned release.** `scripts/install-dak.sh <version> <commit>` clones the tag afresh,
+  without the user's git config or `GIT_*` variables, refuses it unless it is that commit and holds
+  that version, and links `~/.local/bin/dak`. It needs Node 24 or later and git.
+- **Trust stops at the install directory.** An agent that can write to the install directory can
+  change the verdict.
+
 ## 0.2.0
 
 This release adds one command, the judge, and makes the Codex stop check run on Node 24.0 and 24.1.
