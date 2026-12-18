@@ -88,6 +88,21 @@ const SCORE_EXIT_CODES = [
   { code: 2, means: 'The change could not be scored. The output is a not-run report.' },
 ];
 
+const EDIT_EXIT_CODES = [
+  {
+    code: 0,
+    means:
+      'The edit was judged: stdout is one JSON object {verdict, reason}, verdict allow or escalate (refuse is reserved and not produced yet), and stderr one JSON line with the rule, source and any model advice. Invalid input or an error escalates and still exits 0.',
+  },
+  { code: 2, means: 'A usage error on the command line, such as an unknown flag.' },
+];
+
+const EDIT_STDIN = {
+  format: 'json',
+  means:
+    'One edit to a protected path in the urzua.judge/1 schema: {schema, path, tool, actor, repo, gate, before, after, diff, urzua_version, released_versions, harness_update}. Over 8 MB is escalated.',
+};
+
 const ENV = [
   { name: 'SUBQ_API_KEY', means: 'The API key for the subq provider.' },
   { name: 'JEV_API_KEY', means: 'The API key for the jev provider.' },
@@ -142,6 +157,17 @@ export function describeTool(version: string): Record<string, unknown> {
         args: SCORE_ARGS,
         stdin: null,
         exit_codes: SCORE_EXIT_CODES,
+      },
+      {
+        name: 'edit',
+        profile: 'base',
+        kind: 'other',
+        safe: true,
+        scopes: ['stdin'],
+        metrics: [],
+        args: ARGS.filter((arg) => arg.name === '--provider'),
+        stdin: EDIT_STDIN,
+        exit_codes: EDIT_EXIT_CODES,
       },
     ],
   };

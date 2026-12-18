@@ -205,6 +205,60 @@ compaction that returns a summary adds a line of counts, never names or text, to
 skipped adds a `failed` line instead, and one with no summary messages writes nothing; `/decisions` shows the trial's state and
 `/decisions bad compaction` labels the session's last compaction that added the list.
 
+## Judging an edit to a protected path
+
+`node cli/judge.ts edit` is the judge urzua's harness calls before an agent edits a protected path
+(urzua's `harness.guardrails.protected-paths.judge`).
+
+Callers run the installed, pinned entry point rather than a path into a checkout:
+
+```sh
+scripts/install-dak.sh 0.3.0 <commit of v0.3.0>
+```
+
+```yaml
+harness:
+  guardrails:
+    protected-paths:
+      judge: { command: [dak, judge, edit], timeout_s: 10, on_error: escalate }
+```
+
+`install-dak.sh <version> <commit>` needs Node 24 or later and git. Every run clones the tag afresh
+without the user's git config or `GIT_*` variables, refuses it unless it is that commit and holds that
+version, replaces `~/.local/share/decision-agent-kit/v<version>-<commit>` (or the same under
+`DAK_PREFIX`) with it, and points `~/.local/bin/dak` there. The judge is only as trustworthy as that
+directory: an agent that can write to it can change the verdict.
+`dak judge <args>` runs `cli/judge.ts <args>` and adds nothing to standard output. It reads one JSON object in the
+`urzua.judge/1` schema on standard input: `schema`, `path`, `tool`, `actor`, `repo`, `gate`,
+`before`, `after`, `diff`, `urzua_version`, `released_versions` and `harness_update`. It prints
+`{"verdict": ..., "reason": ...}` and a newline on standard output and exits 0 for every verdict;
+the reason starts with the rule that decided. Standard error carries one JSON line with the rule,
+the source (`rule`, `model` or `error`) and any model advice. Exit 2 is only for a usage error on
+the command line. The verdict is `allow` or `escalate`; `refuse` is reserved and not produced yet.
+
+The rules, in order; the first that matches decides:
+
+1. Input that cannot be judged (not JSON, another schema, a missing, absolute or `..` path,
+   ill-typed fields, over 8 MB) and any error escalate.
+2. `config`: any edit to a `.urzua/config` file or to anything under `.garita/` escalates, and the
+   reason names `acceptance`, `authority`, `protected-paths`, `guardrails`, `risk` or `checks` when the
+   edit touches them.
+3. `released-output`: allowed when `harness_update` says a released version not older than the
+   installed urzua writes this path, and `after` is exactly that text. A deletion never matches.
+4. `ci-pin`: allowed when a workflow under `.github/workflows/` changes only its `urzuahq/urzua` or `urzuahq/urzua-action` pin,
+   with its `# vX.Y.Z` comment and any `URZUA_VERSION` and `URZUA_SHA256` values, to one released version no older than before. A ref or comment must read exactly `v<version>`. A pinned commit
+   must be that release's tag commit, checked with `git ls-remote` against the repository the pin names, run outside the repo with no
+   inherited git config and sending only the tag name; a failed lookup escalates.
+5. `harness-file`: other edits to `.urzua/cache/`, `.urzua/harness.lock`, an override log under
+   `.urzua/` or `.git/` escalate.
+6. `needs-person`: everything else escalates.
+
+The model never allows an edit (ADR-4). For an edit that reaches rule 6, and only when a key is set,
+the judge also asks the chosen provider whether the edit is only a version update and records the
+answer on standard error; the verdict stays `escalate`. That request sends the path and its diff,
+redacted and capped as the change judge's are. It gets at most 6 of urzua's 10 seconds and is skipped
+when under 7 remain; a failure or timeout is recorded as `model_error`.
+
 ## Development
 
 ```sh
