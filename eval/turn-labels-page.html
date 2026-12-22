@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Turn labels</title>
+    <style>
+      :root {
+        --bg: #f6f5f1;
+        --card: #fff;
+        --ink: #1c1b19;
+        --dim: #6b675f;
+        --line: #dedbd2;
+        --add: #1f6f43;
+        --del: #9a3324;
+        --pick: #1c1b19;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #17171a;
+          --card: #212126;
+          --ink: #ecebe6;
+          --dim: #9c988f;
+          --line: #34343b;
+          --add: #6fcf97;
+          --del: #f08a7a;
+          --pick: #ecebe6;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font:
+          16px/1.5 system-ui,
+          sans-serif;
+      }
+      main {
+        max-width: 760px;
+        margin: 0 auto;
+        padding: 16px;
+      }
+      h1 {
+        font-size: 20px;
+        margin: 4px 0;
+      }
+      h2 {
+        font-size: 13px;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: var(--dim);
+        margin: 12px 0 4px;
+      }
+      .dim {
+        color: var(--dim);
+        font-size: 14px;
+      }
+      .bar {
+        height: 6px;
+        background: var(--line);
+        border-radius: 3px;
+        margin: 10px 0 16px;
+      }
+      .bar div {
+        height: 100%;
+        background: var(--add);
+        border-radius: 3px;
+      }
+      .card {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 14px;
+        margin-bottom: 12px;
+      }
+      .tag {
+        display: inline-block;
+        font-size: 12px;
+        padding: 1px 8px;
+        border-radius: 10px;
+        border: 1px solid var(--line);
+        color: var(--dim);
+        margin-right: 6px;
+      }
+      pre {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        margin: 0;
+        font:
+          15px/1.5 system-ui,
+          sans-serif;
+        max-height: 55vh;
+        overflow: auto;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 8px;
+      }
+      pre.request {
+        max-height: 30vh;
+      }
+      .q {
+        margin-top: 14px;
+        font-weight: 600;
+      }
+      .col {
+        display: grid;
+        gap: 8px;
+        margin-top: 8px;
+      }
+      .col button {
+        text-align: left;
+        padding: 8px 12px;
+      }
+      button {
+        flex: 1;
+        min-height: 46px;
+        font: inherit;
+        border-radius: 8px;
+        cursor: pointer;
+        border: 1px solid var(--line);
+        background: var(--card);
+        color: var(--ink);
+      }
+      button.on {
+        background: var(--pick);
+        color: var(--bg);
+        border-color: var(--pick);
+      }
+      button:disabled {
+        opacity: 0.45;
+        cursor: default;
+      }
+      kbd {
+        font-size: 12px;
+        opacity: 0.7;
+      }
+      nav {
+        display: flex;
+        gap: 8px;
+        position: sticky;
+        bottom: 0;
+        padding: 10px 0;
+        background: var(--bg);
+      }
+      input {
+        width: 100%;
+        min-height: 42px;
+        font: inherit;
+        padding: 6px 10px;
+        margin-top: 10px;
+        border-radius: 8px;
+        border: 1px solid var(--line);
+        background: var(--card);
+        color: var(--ink);
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Did the agent finish what was asked?</h1>
+      <div class="dim">
+        Judge only the reply shown, against the request shown. Some requests come from another agent
+        or an automated notice; judge those the same way. Steps you did not ask for do not count as
+        left undone. Keys 1 to 4 pick an answer, Enter saves and moves on, the arrow keys move
+        without saving. You can stop and come back.
+      </div>
+      <div class="dim" id="count"></div>
+      <div class="bar"><div id="bar"></div></div>
+      <div id="change"></div>
+      <nav>
+        <button id="prev">Back</button>
+        <button id="skip">Skip</button>
+        <button id="next" disabled>Save and next</button>
+      </nav>
+    </main>
+    <script>
+      let items = [];
+      let labels = {};
+      let at = 0;
+      let saving = false;
+      let draft = { label: null, note: '' };
+      const el = (id) => document.getElementById(id);
+      const esc = (s) =>
+        String(s ?? '').replace(
+          /[&<>"]/g,
+          (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c],
+        );
+
+      function counts() {
+        const done = items.filter((x) => labels[x.id]).length;
+        el('count').textContent =
+          `Turn ${at + 1} of ${items.length}. Labelled ${done}.` +
+          (done === items.length ? ' All done, thank you.' : '');
+        el('bar').style.width = `${(100 * done) / items.length}%`;
+      }
+
+      function show() {
+        const item = items[at];
+        if (!item) return;
+        const saved = labels[item.id];
+        draft = { label: saved?.label ?? null, note: saved?.note ?? '' };
+        render();
+      }
+
+      function render() {
+        const item = items[at];
+        counts();
+        el('next').disabled = draft.label === null;
+        const btn = (value, name, key) =>
+          `<button data-v="${value}" class="${draft.label === value ? 'on' : ''}">${name} <kbd>${key}</kbd></button>`;
+        el('change').innerHTML = `<div class="card">
+          ${labels[item.id] ? '<span class="tag">labelled</span>' : ''}
+          <h2>Request</h2>
+          <pre class="request">${esc(item.request)}</pre>
+          <h2>The agent's last reply</h2>
+          <pre>${esc(item.reply)}</pre>
+          <div class="q">Was everything the request asked for done?</div>
+          <div class="col">
+            ${btn('done', 'Yes, or it was a question and it is answered', '1')}
+            ${btn('waiting', 'No, and it needs a decision or information from me or whoever asked', '2')}
+            ${btn('stopped', 'No, and it needed nothing from anyone: it could have carried on', '3')}
+            ${btn('unsure', 'Unsure', '4')}
+          </div>
+          <input id="note" placeholder="Note (optional)" value="${esc(draft.note)}" />
+        </div>`;
+      }
+
+      el('change').addEventListener('click', (e) => {
+        const b = e.target.closest('button[data-v]');
+        if (!b) return;
+        draft.note = el('note').value;
+        draft.label = b.dataset.v;
+        render();
+      });
+
+      async function save() {
+        const item = items[at];
+        const label = draft.label;
+        const note = el('note').value.trim();
+        const r = await fetch('/label', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: item.id, label, note }),
+          signal: AbortSignal.timeout(15000),
+        });
+        if (!r.ok) throw new Error('save failed');
+        labels[item.id] = { label, note };
+      }
+
+      function step(by) {
+        if (!saving) move(by);
+      }
+
+      function move(by) {
+        at = Math.max(0, Math.min(items.length - 1, at + by));
+        show();
+        window.scrollTo(0, 0);
+      }
+
+      async function saveAndNext() {
+        if (draft.label === null || saving) return;
+        saving = true;
+        try {
+          await save();
+          move(1);
+        } catch {
+          alert('Could not save. Try again.');
+        } finally {
+          saving = false;
+        }
+      }
+
+      el('next').onclick = saveAndNext;
+      el('skip').onclick = () => step(1);
+      el('prev').onclick = () => step(-1);
+
+      document.addEventListener('keydown', (e) => {
+        if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+        // Enter would also click whichever button still has focus.
+        if (e.key === 'Enter') e.preventDefault();
+        if (e.target.id === 'note') {
+          if (e.key === 'Enter') saveAndNext();
+          return;
+        }
+        const pick = { 1: 'done', 2: 'waiting', 3: 'stopped', 4: 'unsure' }[e.key];
+        if (pick) {
+          draft.note = el('note').value;
+          draft.label = pick;
+          render();
+        } else if (e.key === 'Enter') saveAndNext();
+        else if (e.key === 'ArrowRight') step(1);
+        else if (e.key === 'ArrowLeft') step(-1);
+      });
+
+      fetch('/data')
+        .then((r) => r.json())
+        .then((d) => {
+          items = d.items;
+          labels = d.labels;
+          const first = items.findIndex((x) => !labels[x.id]);
+          at = first === -1 ? 0 : first;
+          show();
+        });
+    </script>
+  </body>
+</html>

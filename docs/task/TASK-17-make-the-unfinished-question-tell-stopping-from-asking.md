@@ -26,6 +26,7 @@ The "left work undone" finding separates a reply that gave up or stopped early f
 - [x] Find why `states_unfinished` misses replies that leave work undone.
 - [x] Grow the labelled set with more true cases of undone work from recorded sessions.
 - [x] Reword the question and compare it on a tune half and a held-out half.
+- [ ] Have the maintainer label the 82 held-out turns without seeing the scores, and score both wordings against those labels (`eval/turn-labels.ts`).
 - [ ] Get false alarms and misses both under the bar, or decide with the maintainer what the bar should measure.
 
 ## Evidence

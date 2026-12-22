@@ -17,7 +17,12 @@ export const DEFAULT_PORT = 8792;
 
 const LABELS = ['yes', 'no', 'unsure'] as const;
 export type LabelValue = (typeof LABELS)[number];
-export type LabelRow = { id: string; label: LabelValue; note: string; at: string };
+export type LabelRow<L extends string = LabelValue> = {
+  id: string;
+  label: L;
+  note: string;
+  at: string;
+};
 
 export type ReviewItem = {
   id: string;
@@ -72,7 +77,7 @@ export function labellingOrder(
   return [...head, ...rest].map((row) => row.id);
 }
 
-function readJsonl(path: string): Record<string, unknown>[] {
+export function readJsonl(path: string): Record<string, unknown>[] {
   return readFileSync(path, 'utf8')
     .split('\n')
     .filter((line) => line.trim() !== '')
@@ -159,22 +164,23 @@ export function prepare(options: {
   return { count: items.length, path };
 }
 
-export function readLabels(path: string): LabelRow[] {
+export function readLabels(path: string): LabelRow[];
+export function readLabels<L extends string>(path: string, allowed: readonly L[]): LabelRow<L>[];
+export function readLabels(path: string, allowed: readonly string[] = LABELS): LabelRow<string>[] {
   if (!existsSync(path)) return [];
-  return readJsonl(path).filter(isLabelRow);
-}
-
-function isLabelRow(row: Record<string, unknown>): row is LabelRow {
-  return (
-    typeof row.id === 'string' &&
-    (LABELS as readonly unknown[]).includes(row.label) &&
-    typeof row.note === 'string' &&
-    typeof row.at === 'string'
+  return readJsonl(path).filter(
+    (row): row is LabelRow<string> =>
+      typeof row.id === 'string' &&
+      (allowed as readonly unknown[]).includes(row.label) &&
+      typeof row.note === 'string' &&
+      typeof row.at === 'string',
   );
 }
 
-/** A change labelled twice keeps its last label. */
-export function latestLabels(rows: readonly LabelRow[]): Map<string, LabelRow> {
+/** An item labelled twice keeps its last label. */
+export function latestLabels<L extends string>(
+  rows: readonly LabelRow<L>[],
+): Map<string, LabelRow<L>> {
   return new Map(rows.map((row) => [row.id, row]));
 }
 
@@ -190,11 +196,18 @@ async function readBody(request: IncomingMessage): Promise<string> {
   return body;
 }
 
-export function createLabelServer(out: string, now: () => Date = () => new Date()): Server {
+export function createLabelServer(
+  out: string,
+  now: () => Date = () => new Date(),
+  {
+    page: pageName = 'judge-labels-page.html',
+    labels: allowed = LABELS as readonly string[],
+  }: { page?: string; labels?: readonly string[] } = {},
+): Server {
   const labelsPath = join(out, 'labels.jsonl');
-  const items = readJsonl(join(out, 'set.jsonl')) as unknown as ReviewItem[];
+  const items = readJsonl(join(out, 'set.jsonl')) as { id: string }[];
   const ids = new Set(items.map((item) => item.id));
-  const page = readFileSync(join(import.meta.dirname, 'judge-labels-page.html'));
+  const page = readFileSync(join(import.meta.dirname, pageName));
 
   const send = (
     response: import('node:http').ServerResponse,
@@ -217,7 +230,7 @@ export function createLabelServer(out: string, now: () => Date = () => new Date(
           send(response, 200, page, 'text/html; charset=utf-8');
         } else if (request.method === 'GET' && request.url === '/data') {
           const labels = Object.fromEntries(
-            [...latestLabels(readLabels(labelsPath))].map(([id, row]) => [
+            [...latestLabels(readLabels(labelsPath, allowed))].map(([id, row]) => [
               id,
               { label: row.label, note: row.note },
             ]),
@@ -237,14 +250,14 @@ export function createLabelServer(out: string, now: () => Date = () => new Date(
           if (
             typeof body.id !== 'string' ||
             !ids.has(body.id) ||
-            !(LABELS as readonly unknown[]).includes(body.label)
+            !(allowed as readonly unknown[]).includes(body.label)
           ) {
             send(response, 400, 'bad label', 'text/plain');
             return;
           }
-          const row: LabelRow = {
+          const row: LabelRow<string> = {
             id: body.id,
-            label: body.label as LabelValue,
+            label: body.label as string,
             note: typeof body.note === 'string' ? body.note.trim().slice(0, MAX_NOTE) : '',
             at: now().toISOString(),
           };
@@ -385,7 +398,7 @@ export function scoreFiles(options: { evidence: string; labels: string }): strin
   return formatScore(scoreLabels(universe, readLabels(options.labels)));
 }
 
-function option(args: readonly string[], name: string): string | undefined {
+export function option(args: readonly string[], name: string): string | undefined {
   const at = args.indexOf(`--${name}`);
   return at === -1 ? undefined : args[at + 1];
 }
