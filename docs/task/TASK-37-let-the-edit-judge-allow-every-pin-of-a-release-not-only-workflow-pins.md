@@ -24,7 +24,7 @@ Planned and not started. The gain known today is about three pull requests a mon
 
 ## Plan
 
-- [ ] Settle where the judge gets a release's checksum and garita's released versions: `released_versions` in the `urzua.judge/1` input carries urzua's only.
+- [ ] File the task that writes the edit judge's spec, and make this task depend on it. The spec settles where the judge gets a release's checksum and garita's released versions: `released_versions` in the `urzua.judge/1` input carries urzua's only.
 - [ ] Extend the `ci-pin` rule in `src/features/judge/edit.ts`, one case at a time, each with its escalating counterpart as a test.
 - [ ] Replay the recorded edits and commit the counts with private text removed (ADR-8).
 
