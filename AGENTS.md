@@ -16,6 +16,10 @@ accepted records before changing behaviour they cover.
 - Work the maintainer has parked is `Paused`, on the task and on any milestone or epic that holds
   only parked work. Resuming it is the maintainer's call.
 - Work is a task: `urzua new task "<the outcome>"`. Write its acceptance checks before code, add a step to its plan before starting it, and record evidence with the commit it ran against. `urzua roadmap` gives the order of work.
+- This repository dogfoods urzua: plans, decisions, milestones, bugs and tasks are urzua records
+  (`urzua new` with a type this repository declares, then `urzua check`). Track all work there;
+  never open a GitHub issue. Leave bot issues, such as Renovate's Dependency Dashboard, alone
+  (urzua ADR-116).
 - `urzua explain --types` prints the record types of this repository: their fields, allowed values,
   statuses, what each refers to and who may accept them. Read it before writing a record; RFC-3
   gives the reasons.
