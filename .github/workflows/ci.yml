@@ -46,9 +46,9 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: urzuahq/urzua/.github/actions/urzua-gate@5a95c6096ddba58dfec119e1eea610c621393659 # v0.4.26
+      - uses: urzuahq/urzua/.github/actions/urzua-gate@8159ca71f304bcfb362e2e661fc783c455497412 # v0.5.2
         with:
-          version: v0.4.26
+          version: v0.5.2
           base-ref: ${{ github.base_ref }}
           actors: 'true'
 
