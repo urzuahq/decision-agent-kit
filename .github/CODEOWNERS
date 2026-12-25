@@ -2,6 +2,8 @@
 # independent agent review (decisions 4104 and 4749). garita's config holds the full rules; keep the two in step.
 /.github/release-paths             @beauwilliams
 /.claude-plugin/plugin.json        @beauwilliams
+/.urzua/config.yaml                @beauwilliams
+/.github/CODEOWNERS                @beauwilliams
 /.claude-plugin/marketplace.json   @beauwilliams
 /.codex-plugin/plugin.json         @beauwilliams
 /.github/CODEOWNERS                @beauwilliams
