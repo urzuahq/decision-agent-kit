@@ -51,7 +51,6 @@ risk:
         - '.urzua/templates/**'
         - '.orch/**'
         - '.podio/**'
-        - '.urzua/config.yaml'
         - '.urzua/harness.lock'
         - '.claude/settings.json'
         - '.codex-plugin/hooks.json'
@@ -66,4 +65,5 @@ risk:
         - '.claude-plugin/plugin.json'
         - '.claude-plugin/marketplace.json'
         - '.codex-plugin/plugin.json'
+        - '.urzua/config.yaml'
       class: protected

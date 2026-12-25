@@ -431,6 +431,8 @@ authority:
         - .claude-plugin/plugin.json
         - .claude-plugin/marketplace.json
         - .codex-plugin/plugin.json
+        - .urzua/config.yaml
+        - .github/CODEOWNERS
       by: maintainers
 harness:
   outside_writes: shared
