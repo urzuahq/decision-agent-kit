@@ -8,8 +8,8 @@ adds them here under the new version (ADR-14).
 ## 0.3.1
 
 This release stops part of a key being sent to the decision model, and catches more kinds of key.
-Compaction and the change judge use the same scrubber, so they catch more too; nothing else about them
-changes, nor about the edit judge.
+Compaction, the change judge and the edit judge's model advice use the same scrubber, so they catch
+more too. Their rules and questions do not change.
 
 - **Scrub, then cut.** The stop check, the risk gate and the trimmer replace credentials in the whole
   text before they cut it to length. Before this, a key lying across a cut was sent in part.
@@ -17,6 +17,10 @@ changes, nor about the edit judge.
   quotes or spaces, service tokens, passwords in URLs, and long random strings with no name beside
   them. Commit ids, UUIDs and ULIDs are kept, so a key with the shape of one of those is not caught
   unless a secret-like name stands beside it.
+- **Counts and version numbers stay.** A number beside a name such as `tokens`, or a plain version number
+  beside a secret-like name, is no longer replaced.
+- **Provider errors are scrubbed first.** The provider's API key is taken out of an error message before
+  the message is cut, and an error with an unexpected shape no longer breaks the error report.
 - **Long text stays fast.** Every pattern reads text in a time that grows with its length.
 
 ## 0.3.0
