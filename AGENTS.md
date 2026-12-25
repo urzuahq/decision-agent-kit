@@ -30,6 +30,8 @@ accepted records before changing behaviour they cover.
 - A feature gets a spec before code: the task that writes the spec comes first, and the tasks that
   build it depend on that task.
 - A feature never acts by default until a record cites replay evidence for it (ADR-3).
+- Read `eval/README.md` before running anything in `eval/`: some scripts send text from recorded
+  sessions to a provider, and other projects' sessions need the maintainer's yes first.
 - A model answer may make the agent more cautious and never less (ADR-4).
 - Nothing under `src/` or `hooks/` uses a Node built-in, a global `fetch` or a timer (ADR-2). The
   lint rules hold this; do not disable them.
