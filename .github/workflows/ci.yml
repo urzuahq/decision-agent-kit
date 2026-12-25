@@ -79,7 +79,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: urzuahq/platform/ci/actions/changeset@9682b81b3a90e091ddb859b2906a5dd88a8d2aa7 # v0.11.1
+      - uses: urzuahq/platform/ci/actions/changeset@019c62213e5d584ec55500cb858d47616bf6a99b # v0.11.6
 
   ci:
     name: ci
