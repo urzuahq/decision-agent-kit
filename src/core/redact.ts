@@ -39,6 +39,7 @@ const KEY_END = /-----END [A-Z ]{0,40}PRIVATE KEY(?: BLOCK)?-----/g;
 const LINE_JOINT = /(?:\\[nr]|[\s>+-]){0,10000}/y;
 const KEY_HEADER = /[A-Za-z][A-Za-z-]{0,39}: [^\n\\]{1,100}/y;
 // A whole line of the key, so that `password=…` or a path on the next line is not read as one.
+const NAME_JOINT = /[A-Za-z0-9+/]{1,200}\\*["']?\s{0,20}[=:]/y;
 const KEY_BODY = /[A-Za-z0-9/][A-Za-z0-9+/]{13,10000}={0,2}(?=[\s\\"'`,;)]|-----|$)/y;
 
 /** Where an open private key stops, read a line at a time from the end of its first line, or -1. */
@@ -52,6 +53,10 @@ function openKeyEnd(text: string, from: number): number {
   let at = step(LINE_JOINT, from);
   while (at >= 0) {
     const body = step(KEY_BODY, at);
+    // In `databasePassword = …` the name reads as a line of key. It may also follow one directly.
+    const joint = step(NAME_JOINT, at);
+    const name = joint < 0 ? -1 : text.slice(at, joint).search(SECRET_NAME);
+    if (name >= 0) return name >= 40 ? at + name : end;
     if (body >= 0) end = body;
     else if (end >= 0 || headers++ === 4) break;
     const next = body >= 0 ? body : step(KEY_HEADER, at);

@@ -122,6 +122,9 @@ describe('createRedactor', () => {
   it.each([
     [`password=${PLAIN}`, 'password=[redacted:secret-assignment]'],
     [`clientSecret=${PLAIN}`, 'clientSecret=[redacted:secret-assignment]'],
+    [`databasePassword = "${PLAIN}"`, 'databasePassword = "[redacted:secret-assignment]"'],
+    [`databasePassword="${PLAIN}"`, 'databasePassword="[redacted:secret-assignment]"'],
+    [`databasePassword": '${PLAIN}'`, `databasePassword": '[redacted:secret-assignment]'`],
     ['src/components/Button.tsx was edited', 'src/components/Button.tsx was edited'],
   ])('reads the line after an unfinished private key on its own: %s', (line, expected) => {
     const text = `-----BEGIN ${'PRIVATE KEY'}-----\n${'aB3/'.repeat(16)}\n${line}`;
