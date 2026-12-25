@@ -5,6 +5,16 @@ risk:
     - { name: routine, approvals: 0 }
     - { name: guarded, approvals: 0 }
     - { name: protected, approvals: 1 }
+  # Ordinary workflow edits merge on green checks and an independent agent review of the head
+  # (decisions 4104 and 4749). garita protects every workflow unless this releases them.
+  release_builtin: ['.github/workflows/**']
+  # Still the maintainer's: workflows that release or publish, and the files that hold these rules.
+  # A workflow that tags, releases or publishes must have `release` or `publish` in its file name.
+  protected:
+    - '.github/workflows/*release*'
+    - '.github/workflows/*publish*'
+    - '.github/CODEOWNERS'
+    - '.garita/**'
   match:
     - paths:
         - 'docs/**'
@@ -16,7 +26,6 @@ risk:
         - 'types/**'
         - 'examples/**'
         - 'skills/**'
-        # Workflows and agent rules merge on green and an independent agent review (decision 4104).
         - '.github/workflows/**'
         - 'AGENTS.md'
         - 'CLAUDE.md'
@@ -40,8 +49,6 @@ risk:
         - '.claude-plugin/icon.png'
         - '.claude-plugin/types/**'
         - '.urzua/templates/**'
-        - '.github/CODEOWNERS'
-        - '.garita/**'
         - '.orch/**'
         - '.podio/**'
         - '.urzua/config.yaml'

@@ -1,5 +1,12 @@
-# Only the always-the-maintainer paths need the maintainer's review (decision 2607); everything else merges on green CI and an independent agent review.
+# The paths that need the maintainer's review (decision 2607). Ordinary workflows merge on green CI and an
+# independent agent review (decisions 4104 and 4749). garita's config holds the full rules; keep the two in step.
 /.github/release-paths             @beauwilliams
 /.claude-plugin/plugin.json        @beauwilliams
 /.claude-plugin/marketplace.json   @beauwilliams
 /.codex-plugin/plugin.json         @beauwilliams
+/.github/CODEOWNERS                @beauwilliams
+/.garita/                          @beauwilliams
+/.github/workflows/*release*       @beauwilliams
+/.github/workflows/*publish*       @beauwilliams
+/.github/workflows/*Release*       @beauwilliams
+/.github/workflows/*Publish*       @beauwilliams
