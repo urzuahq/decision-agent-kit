@@ -28,7 +28,7 @@ export function outcomeState(
   redact: (text: string) => string,
 ): { check_output: string; check_command: string } {
   return {
-    check_output: redact(outputExcerpt(output)),
-    check_command: redact(command.replace(/\s+/g, ' ').trim().slice(0, COMMAND_CHARS)),
+    check_output: outputExcerpt(redact(output)),
+    check_command: redact(command).replace(/\s+/g, ' ').trim().slice(0, COMMAND_CHARS),
   };
 }

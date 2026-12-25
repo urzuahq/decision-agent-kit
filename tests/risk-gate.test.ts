@@ -142,6 +142,26 @@ describe('judgeCommand', () => {
   });
 });
 
+describe('a key that lies across a cut', () => {
+  it('is scrubbed from every field', async () => {
+    const long = (limit: number) =>
+      `${'x '.repeat((limit * 0.6 - 12) / 2)}sk-abcdefghijklmnopqrstuvwxyz0123456789${' y'.repeat(limit)}`;
+    const { ask, calls } = fakeAsker({});
+    await judgeCommand(
+      {
+        command: `rm ${long(2000).slice(3)}`,
+        intent: long(1500),
+        request: long(1500),
+        earlierRequests: [long(400)],
+      },
+      ask,
+    );
+    const state = JSON.stringify(calls[0]?.state);
+    expect(state.match(/chars omitted/g)).toHaveLength(4);
+    expect(state).not.toMatch(/abcdefgh|23456789/);
+  });
+});
+
 describe('earlier requests', () => {
   it("sends the session's earlier requests, oldest first, and asks about them", async () => {
     let state: Record<string, unknown> = {};

@@ -153,8 +153,42 @@ describe('decideTrim', () => {
     );
     expect(JSON.stringify(calls[0]?.state)).not.toContain('abcdefghijklmnopqrstuvwxyz012345');
     expect(JSON.stringify(calls[0]?.state)).toContain('[redacted:api-key]');
-    expect(decision?.redactions).toBe(2);
+    expect(decision?.redactions).toBe(3);
     expect(applyTrim(source, decision?.cut ?? [], '/x')).toContain(`head ${secret}`);
+  });
+});
+
+describe('a key that lies across a cut', () => {
+  it('is scrubbed from the block and the context', async () => {
+    const long = (limit: number) =>
+      `${'x '.repeat((limit * 0.6 - 12) / 2)}sk-abcdefghijklmnopqrstuvwxyz0123456789${' y'.repeat(limit)}`;
+    const { ask, calls } = fakeAsker({ b0: 0 });
+    await decideTrim(
+      output([long(OPTIONS.blockChars), ...noise(10)]),
+      { command: long(400), intent: long(1500), request: long(1500) },
+      ask,
+      OPTIONS,
+    );
+    const state = JSON.stringify(calls[0]?.state);
+    expect(state.match(/chars omitted/g)).toHaveLength(4);
+    expect(state).not.toMatch(/abcdefgh|23456789/);
+  });
+
+  it('is scrubbed when it runs from one block into the next', async () => {
+    const line = 'aB3/'.repeat(16);
+    const label = 'PRIVATE KEY-----';
+    const key = [`-----BEGIN ${label}`, ...Array<string>(50).fill(line), `-----END ${label}`];
+    const source = output([...noise(30), ...key, ...noise(30, 'after')]);
+    const { ask, calls } = fakeAsker({ b0: 1, b1: 1, b2: 0 });
+    const decision = await decideTrim(source, CONTEXT, ask, OPTIONS);
+    const state = calls[0]?.state as { blocks: Record<string, string> };
+    expect(JSON.stringify(state)).not.toContain('aB3/');
+    // The cut still names lines of the output as it was.
+    const cut = decision?.cut[0];
+    const kept = source.split('\n').slice(cut?.start, cut?.end);
+    const lines = state.blocks.b2?.split('\n') ?? [];
+    expect(lines).toHaveLength(kept.length);
+    expect(lines.at(-1)).toBe(kept.at(-1));
   });
 });
 

@@ -100,6 +100,14 @@ describe('createAsker', () => {
 });
 
 describe('parseError', () => {
+  it('drops a key that lies across the cut', () => {
+    const key = 'made-up-key-0123456789';
+    const message = `${'x'.repeat(190)}${key}`;
+    for (const text of [message, JSON.stringify({ detail: message })]) {
+      expect(parseError(401, text, key).message).not.toContain('made-up');
+    }
+  });
+
   it('reads detail as an object', () => {
     const error = parseError(400, '{"detail":{"error_type":"validation_error","message":"bad"}}');
     expect(error.message).toBe('400 validation_error: bad');
@@ -109,6 +117,17 @@ describe('parseError', () => {
     const error = parseError(401, '{"detail":"Invalid key"}');
     expect(error).toMatchObject({ status: 401, errorType: 'error' });
     expect(error.message).toBe('401 error: Invalid key');
+  });
+
+  it('drops a key given as the error type', () => {
+    const key = 'made-up-key-0123456789';
+    const body = JSON.stringify({ error: { type: key, message: 'no' } });
+    expect(parseError(401, body, key).message).toBe('401 [key]: no');
+  });
+
+  it('uses the whole body when the message is not text', () => {
+    const body = '{"detail":{"message":{"a":1}}}';
+    expect(parseError(503, body).message).toBe(`503 error: ${body}`);
   });
 
   it('reads error as an object', () => {
