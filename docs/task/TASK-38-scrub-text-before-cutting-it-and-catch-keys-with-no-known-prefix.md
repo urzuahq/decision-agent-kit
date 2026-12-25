@@ -43,5 +43,6 @@ A UUID or a short hex string with no name beside it is left alone: session, comm
 - 20,000 generated strings of each kind and length: of random strings mixing cases and digits, 3 to 6% are missed at 32 characters, about 2% at 40 and under 1% at 50. Of upper-case base32 strings, 7% are missed at 32 and 3% at 50.
 - 400,000 generated texts scrubbed by this change and by 38b629a: about 10 leave in a value that the old patterns took out, each where a known key format runs into the name before `=`. The texts held no counts or version numbers, which are now kept beside a name such as `tokens`.
 - On this repository's tracked files, the only runs the random-string rule replaces are package integrity hashes in the lockfile.
-- Two megabytes of ordinary text take about 140 ms.
+- Two megabytes of ordinary text take about 150 ms.
+- 400,000 generated texts of whole, unfinished and adjacent private keys mixed with named values: none leave in a value the old patterns took out.
 - 12,000 random repeating units, 100,000 characters each: the slowest took about a tenth of a second.

@@ -111,6 +111,23 @@ describe('createRedactor', () => {
     expect(out).toContain('done');
   });
 
+  it('drops two private keys with no line break between them', () => {
+    const body = 'aB3/'.repeat(16);
+    const key = `-----BEGIN ${'PRIVATE KEY'}-----\n${body}\n-----END ${'PRIVATE KEY'}-----`;
+    const out = createRedactor()(`${key}${key} done`);
+    expect(out).not.toContain('aB3/');
+    expect(out).toContain('done');
+  });
+
+  it.each([
+    [`password=${PLAIN}`, 'password=[redacted:secret-assignment]'],
+    [`clientSecret=${PLAIN}`, 'clientSecret=[redacted:secret-assignment]'],
+    ['src/components/Button.tsx was edited', 'src/components/Button.tsx was edited'],
+  ])('reads the line after an unfinished private key on its own: %s', (line, expected) => {
+    const text = `-----BEGIN ${'PRIVATE KEY'}-----\n${'aB3/'.repeat(16)}\n${line}`;
+    expect(createRedactor()(text)).toBe(`[redacted:private-key-block]\n\n${expected}`);
+  });
+
   it('reads six million characters with no break in them', () => {
     expect(createRedactor()('A'.repeat(6_000_000))).toHaveLength(6_000_000);
   });
@@ -145,7 +162,7 @@ describe('createRedactor', () => {
 
   it.each([
     '{"max_tokens":12345678,"failed":3}',
-    '"js-tokens": "^4.0.0-beta.1", "detect-secrets": "workspace:*"',
+    '"js-tokens": "^4.0.0-beta.1", "token-kit": "workspace:*"',
     'run --token-budget 200000000',
     '--no-token requests are refused',
     'a[token] = computeIt(b)',

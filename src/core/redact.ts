@@ -38,7 +38,8 @@ const KEY_BEGIN = /-----BEGIN [A-Z ]{0,40}PRIVATE KEY(?: BLOCK)?-----/g;
 const KEY_END = /-----END [A-Z ]{0,40}PRIVATE KEY(?: BLOCK)?-----/g;
 const LINE_JOINT = /(?:\\[nr]|[\s>+-]){0,10000}/y;
 const KEY_HEADER = /[A-Za-z][A-Za-z-]{0,39}: [^\n\\]{1,100}/y;
-const KEY_BODY = /[A-Za-z0-9/][A-Za-z0-9+/=]{15,}/y;
+// A whole line of the key, so that `password=…` or a path on the next line is not read as one.
+const KEY_BODY = /[A-Za-z0-9/][A-Za-z0-9+/]{13,10000}={0,2}(?=[\s\\"'`,;)]|-----|$)/y;
 
 /** Where an open private key stops, read a line at a time from the end of its first line, or -1. */
 function openKeyEnd(text: string, from: number): number {
@@ -71,8 +72,9 @@ function redactKeyBlocks(text: string, replace: (kind: string, value: string) =>
   let done = 0;
   for (const begin of text.matchAll(KEY_BEGIN)) {
     if (begin.index < done) continue;
-    while ((ends[nextEnd] ?? Infinity) < begin.index) nextEnd++;
-    const end = ends[nextEnd] ?? openKeyEnd(text, begin.index + begin[0].length);
+    const from = begin.index + begin[0].length;
+    while ((ends[nextEnd] ?? Infinity) < from) nextEnd++;
+    const end = ends[nextEnd] ?? openKeyEnd(text, from);
     if (end < 0) continue;
     out +=
       text.slice(done, begin.index) + replace('private-key-block', text.slice(begin.index, end));
@@ -143,7 +145,7 @@ function redactNamed(text: string, replace: (kind: string, value: string) => str
       value = value.replace(/(?<!\[redacted:[a-z0-9-]{1,40})[,;)}\]\\]{1,16}$/, '');
     if (value === '' || PLACEHOLDER.test(value)) continue;
     const counts = COUNT_NAME.test(name) && /^\d+$/.test(value);
-    if ((counts || VERSION.test(value)) && !/PASS|SECRET(?!S)/i.test(name)) continue;
+    if ((counts || VERSION.test(value)) && !/PASS|SECRET/i.test(name)) continue;
     out += text.slice(done, from) + replace(flag ? 'secret-flag' : 'secret-assignment', value);
     done = from + value.length;
   }
