@@ -1,6 +1,6 @@
 ---
 Stable-Id: 01MANBRZPQ6R0JF2FT0C30JF3K
-Status: InProgress
+Status: Done
 Kind: bug
 Severity: high
 Date: 2026-12-25
@@ -20,7 +20,7 @@ A key in a session is replaced before anything is sent to a decision model, even
 - A 40-character commit id, a UUID and a ULID are kept, alone or inside a longer name, and so is a long test name — evidence: test:tests/redact.test.ts
 - Text made to slow the patterns down is scrubbed in under a second — evidence: test:tests/redact.test.ts
 - The README says what is not caught — evidence: code:README.md
-- The change is in a tagged release
+- The change is in a tagged release — evidence: code:CHANGELOG.md
 
 ## Context
 
@@ -34,7 +34,7 @@ A UUID or a short hex string with no name beside it is left alone: session, comm
 - [x] Add the JSON, flag, service-token and random-string patterns.
 - [x] Make every pattern read long text in a time that grows with its length. Three took seconds on hostile text of 100,000 characters or more.
 - [x] Scrub the trimmer's output before it is split into blocks, and take the provider key out of an API error before that is cut.
-- [ ] Release it.
+- [x] Release it.
 
 ## Evidence
 
@@ -45,3 +45,4 @@ A UUID or a short hex string with no name beside it is left alone: session, comm
 - Two megabytes of ordinary text take about 150 ms.
 - 400,000 generated texts of whole, unfinished and adjacent private keys mixed with named values: none leave in a value the old patterns took out.
 - 12,000 random repeating units, 100,000 characters each: the slowest took about a tenth of a second.
+- Released in [v0.3.1](https://github.com/urzuahq/decision-agent-kit/releases/tag/v0.3.1), tagged on ec68613.
