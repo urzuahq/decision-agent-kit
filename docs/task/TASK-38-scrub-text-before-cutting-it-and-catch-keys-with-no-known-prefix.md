@@ -1,6 +1,6 @@
 ---
 Stable-Id: 01MANBRZPQ6R0JF2FT0C30JF3K
-Status: Open
+Status: InProgress
 Kind: bug
 Severity: high
 Date: 2026-12-25
@@ -14,12 +14,12 @@ A key in a session is replaced before anything is sent to a decision model, even
 
 ## Acceptance checks
 
-- A key that lies across a cut leaves no part of itself in what the stop check, the trimmer or the risk gate sends, or in the stop check's finding
-- A value of 8 characters or more beside a secret-like name is replaced in JSON, in JSON inside a string, in a header, in a flag and in a query string, also when it holds quotes or spaces
-- A random string of 32 or more letters and digits is replaced with no name beside it, but for a few in a hundred at the shortest length
-- A 40-character commit id, a UUID and a ULID are kept, alone or inside a longer name, and so is a long test name
-- Text made to slow the patterns down is scrubbed in under a second
-- The README says what is not caught
+- A key that lies across a cut leaves no part of itself in what the stop check, the trimmer or the risk gate sends, or in the stop check's finding — evidence: test:tests/stop-check.test.ts, test:tests/trim.test.ts, test:tests/risk-gate.test.ts
+- A value of 8 characters or more beside a secret-like name is replaced in JSON, in JSON inside a string, in a header, in a flag and in a query string, also when it holds quotes or spaces — evidence: test:tests/redact.test.ts
+- A random string of 32 or more letters and digits is replaced with no name beside it, but for a few in a hundred at the shortest length — evidence: test:tests/redact.test.ts
+- A 40-character commit id, a UUID and a ULID are kept, alone or inside a longer name, and so is a long test name — evidence: test:tests/redact.test.ts
+- Text made to slow the patterns down is scrubbed in under a second — evidence: test:tests/redact.test.ts
+- The README says what is not caught — evidence: code:README.md
 - The change is in a tagged release
 
 ## Context
@@ -38,7 +38,6 @@ A UUID or a short hex string with no name beside it is left alone: session, comm
 
 ## Evidence
 
-- The checks but the last two have tests in this change, and are linked to them when the task moves to InProgress: named values, random strings, kept ids and slow text in `tests/redact.test.ts`.
 - The tests of a key across a cut in `tests/stop-check.test.ts`, `tests/trim.test.ts` and `tests/risk-gate.test.ts` fail with the features as they were on 38b629a and pass with this change.
 - 20,000 generated strings of each kind and length: of random strings mixing cases and digits, 3 to 6% are missed at 32 characters, about 2% at 40 and under 1% at 50. Of upper-case base32 strings, 7% are missed at 32 and 3% at 50.
 - 400,000 generated texts scrubbed by this change and by 38b629a: about 10 leave in a value that the old patterns took out, each where a known key format runs into the name before `=`. The texts held no counts or version numbers, which are now kept beside a name such as `tokens`.

@@ -49,7 +49,7 @@ const REMINDER = /<system-reminder>[\s\S]*?<\/system-reminder>/g;
 function withSecrets(redact: (text: string) => string, secrets: readonly string[]) {
   const known = secrets.filter((secret) => secret.length >= 8);
   return (text: string): string =>
-    known.reduce((out, secret) => out.split(secret).join('[redacted:key]'), redact(text));
+    redact(known.reduce((out, secret) => out.split(secret).join('[redacted:key]'), text));
 }
 
 function editedPaths(input: Record<string, unknown>): string[] {

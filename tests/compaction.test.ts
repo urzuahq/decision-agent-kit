@@ -147,6 +147,30 @@ describe('collectCandidates', () => {
     const found = collectCandidates([user('go'), ...call('Bash', {}, `token ${key}`)]);
     expect(found.map((c) => c.name)).not.toContain(key);
   });
+
+  it('leaves out a random string and keeps a commit id and a hashed path', () => {
+    const key = ['q7Rk2Zp9', 'Xv4Tn8Lw', '3Bs6Hd1M', 'y5Jc0Gf7', 'Ua2Ee9'].join('');
+    const path = `src/out/index-${'c0ffee12'.repeat(4)}.ts`;
+    const commit = 'c0ffee12'.repeat(5);
+    const found = collectCandidates([
+      user('go'),
+      ...call('Edit', { file_path: path }),
+      ...call('Bash', {}, `wrote src/keys/${key}.ts at ${commit}`),
+    ]);
+    const names = found.map((c) => c.name);
+    expect(names.join(' ')).not.toContain(key);
+    expect(names).toContain(path);
+    expect(names).toContain(commit);
+  });
+
+  it('leaves out a known key that a pattern would only match in part', () => {
+    const tail = ['q7Rk2Zp9', 'Xv4Tn8Lw', '3Bs6Hd1M', 'y5Jc0Gf7', 'Ua2Ee9'].join('');
+    const key = `src/made-up.${tail}`;
+    const found = collectCandidates([user('go'), ...call('Bash', {}, `see ${key}`)], undefined, [
+      key,
+    ]);
+    expect(JSON.stringify(found)).not.toContain('made-up');
+  });
 });
 
 describe('withinBudget', () => {
