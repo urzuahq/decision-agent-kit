@@ -18,10 +18,10 @@ more too. Their rules and questions do not change.
   them. Commit ids, UUIDs and ULIDs are kept, so a key with the shape of one of those is not caught
   unless a secret-like name stands beside it.
 - **Counts and version numbers stay.** A number beside a name such as `max_tokens`, or a version number
-  beside a name such as `token`, is no longer replaced. Beside a name with `pass` or `secret` in it,
-  both still are.
+  beside a name such as `token`, is no longer replaced. Beside a name with `password` or `secret` in
+  it, a value of 8 characters or more still is.
 - **Provider errors are scrubbed first.** The provider's API key is taken out of an error message before
-  the message is cut, and an error with an unexpected shape no longer breaks the error report.
+  the message is cut.
 - **Long text stays fast.** Every pattern reads text in a time that grows with its length.
 
 ## 0.3.0
