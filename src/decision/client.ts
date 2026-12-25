@@ -56,9 +56,14 @@ export type AskerOptions = {
   concurrency?: number;
 };
 
-export function parseError(status: number, text: string): DecisionError {
+/** The start of an error message. The key goes before the cut, which could leave part of it. */
+function errorText(message: string, apiKey: string): string {
+  return (apiKey.length < 8 ? message : message.split(apiKey).join('[key]')).slice(0, 200);
+}
+
+export function parseError(status: number, text: string, apiKey = ''): DecisionError {
   let errorType = 'error';
-  let message = text.slice(0, 200);
+  let message = text;
   try {
     const body = JSON.parse(text) as {
       detail?: string | { error_type?: string; type?: string; message?: string };
@@ -66,15 +71,16 @@ export function parseError(status: number, text: string): DecisionError {
     };
     const detail = body.detail ?? body.error;
     if (typeof detail === 'string') {
-      message = detail.slice(0, 200);
+      message = detail;
     } else if (detail && typeof detail === 'object') {
-      errorType = detail.error_type ?? detail.type ?? errorType;
-      message = (detail.message ?? message).slice(0, 200);
+      const type: unknown = detail.error_type ?? detail.type;
+      if (typeof type === 'string') errorType = type;
+      if (typeof detail.message === 'string') message = detail.message;
     }
   } catch {
     // Not JSON: the cut text is the message.
   }
-  return new DecisionError(status, errorType, message);
+  return new DecisionError(status, errorText(errorType, apiKey), errorText(message, apiKey));
 }
 
 function chunk<T>(items: readonly T[], size: number): T[][] {
@@ -132,7 +138,7 @@ export function createAsker(options: AskerOptions): Asker {
         lastError = new DecisionError(
           0,
           'transport',
-          error instanceof Error ? error.message.slice(0, 200) : 'request failed',
+          errorText(error instanceof Error ? error.message : 'request failed', options.apiKey),
         );
         continue;
       }
@@ -152,7 +158,7 @@ export function createAsker(options: AskerOptions): Asker {
           requests: 1,
         };
       }
-      lastError = parseError(response.status, response.text);
+      lastError = parseError(response.status, response.text, options.apiKey);
       if (response.status !== 429 && response.status < 500) break;
     }
     throw lastError;

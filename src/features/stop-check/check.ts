@@ -112,8 +112,8 @@ const QUESTIONS: Record<'claims_success' | 'states_unfinished' | 'needs_user', Q
   },
 };
 
-function command(text: string): string {
-  return abridge(text.replace(/\s+/g, ' ').trim(), COMMAND_CHARS);
+function command(text: string, redact: (text: string) => string, limit = COMMAND_CHARS): string {
+  return abridge(redact(text).replace(/\s+/g, ' ').trim(), limit);
 }
 
 function describeEdits(edited: readonly string[]): string {
@@ -137,19 +137,19 @@ export function buildState(
   shellCommands?: string[],
 ): unknown {
   return {
-    final_message: redact(abridge(answer, ANSWER_CHARS)),
+    final_message: abridge(redact(answer), ANSWER_CHARS),
     run_facts: {
       files_edited: evidence.editedFiles.length,
       tool_calls: evidence.toolCalls,
       checks_run: evidence.checks.map((check) => ({
-        command: redact(command(check.command)),
+        command: command(check.command, redact),
         passed: check.passed,
         after_last_edit: check.afterLastEdit,
       })),
     },
     ...outcome,
     ...(shellCommands ? { shell_commands: shellCommands } : {}),
-    user_request: redact(abridge(evidence.request, REQUEST_CHARS)),
+    user_request: abridge(redact(evidence.request), REQUEST_CHARS),
   };
 }
 
@@ -190,7 +190,7 @@ export async function checkStop(
     findings.push({
       code: 'failing_check',
       source: 'rule',
-      message: `the turn ended with a failing check: ${redact(command(failed?.command ?? ''))}`,
+      message: `the turn ended with a failing check: ${command(failed?.command ?? '', redact)}`,
     });
     result.redactions = redact.count;
     return result;
@@ -220,7 +220,7 @@ export async function checkStop(
     questions.changed_code = CHANGED_CODE;
     shellCommands = evidence.shellWrites
       .slice(-SHELL_COMMANDS)
-      .map((text) => redact(abridge(text.replace(/\s+/g, ' ').trim(), SHELL_COMMAND_CHARS)));
+      .map((text) => command(text, redact, SHELL_COMMAND_CHARS));
   }
 
   const asked = await ask(buildState(evidence, answer, redact, outcome, shellCommands), questions);
@@ -244,7 +244,7 @@ export async function checkStop(
         code: 'failing_check',
         source: 'model',
         probability: checkFailed,
-        message: `the last check looks like it failed: ${redact(command(newest?.command ?? ''))}`,
+        message: `the last check looks like it failed: ${command(newest?.command ?? '', redact)}`,
       });
     } else if (checkFailed <= options.checkPassedThreshold) {
       result.verdict = 'verified';

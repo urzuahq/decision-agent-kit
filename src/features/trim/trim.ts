@@ -122,20 +122,21 @@ export async function decideTrim(
   const plan = planTrim(output, options);
   if (!plan) return undefined;
   const redact = createRedactor();
+  // Scrubbed as a whole: a key can run from one block into the next.
+  const lines = redact(output).split('\n');
   const asked = plan.blocks.slice(0, options.maxBlocks);
   const texts: Record<string, string> = {};
   const questions: Record<string, Question> = {};
   asked.forEach((block, n) => {
     const id = `b${n}`;
-    const text = plan.lines.slice(block.start, block.end).join('\n');
-    texts[id] = redact(abridge(text, options.blockChars));
+    texts[id] = abridge(lines.slice(block.start, block.end).join('\n'), options.blockChars);
     questions[id] = blockQuestion(id);
   });
   const state = {
     blocks: texts,
-    command: redact(abridge(context.command, COMMAND_CHARS)),
-    agent_intent: redact(abridge(context.intent, INTENT_CHARS)),
-    user_request: redact(abridge(context.request, REQUEST_CHARS)),
+    command: abridge(redact(context.command), COMMAND_CHARS),
+    agent_intent: abridge(redact(context.intent), INTENT_CHARS),
+    user_request: abridge(redact(context.request), REQUEST_CHARS),
   };
   const answered = await ask(state, questions);
 

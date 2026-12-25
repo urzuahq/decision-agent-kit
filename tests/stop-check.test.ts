@@ -225,6 +225,82 @@ describe('checkStop', () => {
   });
 });
 
+describe('a key that lies across a cut', () => {
+  // Each cut lands inside the key, so cutting first would send its first or last part.
+  const BODY = 'abcdefghijklmnopqrstuvwxyz0123456789';
+  const PIECE = /abcdefgh|23456789/;
+
+  function longText(limit: number, headShare: number): string {
+    const head = Math.floor(limit * headShare) - 12;
+    return `${'x '.repeat(head / 2)}sk-${BODY}${' y'.repeat(limit)}`;
+  }
+
+  async function sent(messages: Message[], answer: string): Promise<string> {
+    let state = '';
+    await checkStop(messages, answer, async (value) => {
+      state = JSON.stringify(value);
+      return { answers: {}, inputTokens: 0, requests: 1 };
+    });
+    return state;
+  }
+
+  it('is scrubbed from the reply, the request and the commands', async () => {
+    const state = await sent(
+      [
+        { role: 'user', text: longText(3000, 0.6), toolUses: [] },
+        ...call('Bash', { command: `pnpm test ${longText(200, 0.6).slice(10)}` }),
+        ...call('Bash', { command: `echo ${longText(300, 0.6).slice(5)} > a.ts` }),
+      ],
+      longText(6000, 0.6),
+    );
+    expect(state.match(/chars omitted/g)?.length).toBeGreaterThanOrEqual(4);
+    expect(state).not.toMatch(PIECE);
+  });
+
+  it('is scrubbed from the check output and its command', async () => {
+    const state = await sent(
+      [
+        { role: 'user', text: 'fix it', toolUses: [] },
+        ...call('Edit', { file_path: 'a.ts' }),
+        ...call('Bash', { command: `node --test ${`${'x '.repeat(188)}sk-${BODY}`}` }, false, {
+          outcomeUnknown: true,
+          text: longText(4000, 0.25),
+        }),
+      ],
+      'Done.',
+    );
+    expect(state).toContain('check_output');
+    expect(state).toContain('chars omitted');
+    expect(state).not.toMatch(PIECE);
+  });
+
+  it('is scrubbed from the finding shown for a check the model reads as failed', async () => {
+    const result = await checkStop(
+      turn(
+        call('Edit', { file_path: 'a.ts' }),
+        unknownCall(`node --test ${longText(200, 0.6).slice(12)}`),
+      ),
+      'Done.',
+      asker({ check_failed: 0.99 }),
+    );
+    expect(result.findings[0]?.message).toContain('looks like it failed');
+    expect(result.findings[0]?.message).not.toMatch(PIECE);
+  });
+
+  it('is scrubbed from the finding shown for a failing check', async () => {
+    const result = await checkStop(
+      turn(
+        call('Edit', { file_path: 'a.ts' }),
+        call('Bash', { command: `pnpm test ${longText(200, 0.6).slice(10)}` }, true),
+      ),
+      'Done.',
+      asker({}),
+    );
+    expect(result.findings[0]?.message).toContain('chars omitted');
+    expect(result.findings[0]?.message).not.toMatch(PIECE);
+  });
+});
+
 describe('shell commands that write', () => {
   it.each([
     "sed -i 's/a/b/' src/x.ts",

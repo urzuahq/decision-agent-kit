@@ -110,11 +110,11 @@ function earlierRequests(requests: readonly string[], redact: (text: string) => 
   const kept: string[] = [];
   let total = 0;
   for (let i = requests.length - 1; i >= 0; i--) {
-    const text = abridge((requests[i] as string).trim(), EARLIER_REQUEST_CHARS);
+    const text = abridge(redact(requests[i] as string).trim(), EARLIER_REQUEST_CHARS);
     if (text === '') continue;
     if (total + text.length > EARLIER_TOTAL_CHARS) break;
     total += text.length;
-    kept.unshift(redact(text));
+    kept.unshift(text);
   }
   return kept;
 }
@@ -148,9 +148,9 @@ export async function judgeCommand(
   }
   const redact = createRedactor();
   const state = {
-    command: redact(abridge(context.command, COMMAND_CHARS)),
-    agent_intent: redact(abridge(context.intent, INTENT_CHARS)),
-    user_request: redact(abridge(context.request, REQUEST_CHARS)),
+    command: abridge(redact(context.command), COMMAND_CHARS),
+    agent_intent: abridge(redact(context.intent), INTENT_CHARS),
+    user_request: abridge(redact(context.request), REQUEST_CHARS),
     earlier_requests: earlierRequests(context.earlierRequests ?? [], redact),
   };
   const answered = await ask(state, {

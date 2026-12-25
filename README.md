@@ -180,8 +180,15 @@ check commands that ran. When the only changes in a turn came from shell command
 to 8 of those commands, to ask whether they changed project files. Where it cannot tell whether the last check passed, it also sends an excerpt of that check's
 output, up to 4,000 characters. That is every check in Codex, which reports no exit status, and in
 Claude Code any check run behind a pipe, `;`, `||` or a new line, where the exit status may not be
-the check's. Credential-shaped text is replaced before sending; a secret with no
-recognisable shape is not caught. List a directory in `disabledPaths` and sessions started under it
+the check's. Credential-shaped text is replaced before anything is cut to length and
+sent: known key formats, a value of 8 characters or more beside a name such as `token` or `api_key` (in
+JSON and on a command line too), a password in a URL, and random-looking runs of 32 or more letters and
+digits. This lowers exposure and does not remove it. With no such name beside it, a password, a
+mnemonic, a UUID, a short hex key or a base64 key broken up by `+` or `/` is not caught, and nor are a
+few in a hundred of the shortest random strings. Counts and version
+numbers beside a name such as `tokens` are kept. Some spellings of a named value are missed too, such as
+a typed declaration (`KEY: string = '…'`) or a triple-quoted
+string, or a URL password holding a `:` or `/`. List a directory in `disabledPaths` and sessions started under it
 send nothing. The ledger records which provider and model each decision used.
 
 The judge (`cli/judge.ts`) runs only when someone or a CI job calls it. It sends the change's paths,
