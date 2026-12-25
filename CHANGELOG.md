@@ -17,8 +17,9 @@ more too. Their rules and questions do not change.
   quotes or spaces, service tokens, passwords in URLs, and long random strings with no name beside
   them. Commit ids, UUIDs and ULIDs are kept, so a key with the shape of one of those is not caught
   unless a secret-like name stands beside it.
-- **Counts and version numbers stay.** A number beside a name such as `tokens`, or a plain version number
-  beside a secret-like name, is no longer replaced.
+- **Counts and version numbers stay.** A number beside a name such as `max_tokens`, or a version number
+  beside a name such as `token`, is no longer replaced. Beside a name with `pass` or `secret` in it,
+  both still are.
 - **Provider errors are scrubbed first.** The provider's API key is taken out of an error message before
   the message is cut, and an error with an unexpected shape no longer breaks the error report.
 - **Long text stays fast.** Every pattern reads text in a time that grows with its length.
