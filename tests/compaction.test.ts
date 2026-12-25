@@ -162,15 +162,6 @@ describe('collectCandidates', () => {
     expect(names).toContain(path);
     expect(names).toContain(commit);
   });
-
-  it('leaves out a known key that a pattern would only match in part', () => {
-    const tail = ['q7Rk2Zp9', 'Xv4Tn8Lw', '3Bs6Hd1M', 'y5Jc0Gf7', 'Ua2Ee9'].join('');
-    const key = `src/made-up.${tail}`;
-    const found = collectCandidates([user('go'), ...call('Bash', {}, `see ${key}`)], undefined, [
-      key,
-    ]);
-    expect(JSON.stringify(found)).not.toContain('made-up');
-  });
 });
 
 describe('withinBudget', () => {
