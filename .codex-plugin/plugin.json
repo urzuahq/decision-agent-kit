@@ -1,6 +1,6 @@
 {
   "name": "decision-agent-kit",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Asks a decision model whether the agent's work is really done when a turn ends, and records the answer.",
   "author": {
     "name": "urzuahq",

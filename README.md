@@ -111,7 +111,7 @@ From a shell, the same two steps are `claude plugin marketplace add urzuahq/deci
 
 To pin a release, add the marketplace at its tag: `claude plugin marketplace add urzuahq/decision-agent-kit#vX.Y.Z`.
 An unpinned install follows the head of `main`, which may be ahead of the last release. The latest
-release is `v0.3.0`; [`CHANGELOG.md`](CHANGELOG.md) says what each release holds.
+release is `v0.3.1`; [`CHANGELOG.md`](CHANGELOG.md) says what each release holds.
 
 Function hooks are early access in Claude Code, so they load only with a variable set:
 
@@ -220,7 +220,7 @@ skipped adds a `failed` line instead, and one with no summary messages writes no
 Callers run the installed, pinned entry point rather than a path into a checkout:
 
 ```sh
-scripts/install-dak.sh 0.3.0 <commit of v0.3.0>
+scripts/install-dak.sh 0.3.1 <commit of v0.3.1>
 ```
 
 ```yaml

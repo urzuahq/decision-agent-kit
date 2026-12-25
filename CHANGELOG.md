@@ -5,6 +5,25 @@ adds them here under the new version (ADR-14).
 
 ## Unreleased
 
+## 0.3.1
+
+This release stops part of a key being sent to the decision model, and catches more kinds of key.
+Compaction, the change judge and the edit judge's model advice use the same scrubber, so they catch
+more too. Their rules and questions do not change.
+
+- **Scrub, then cut.** The stop check, the risk gate and the trimmer replace credentials in the whole
+  text before they cut it to length. Before this, a key lying across a cut was sent in part.
+- **More keys are caught.** The scrubber replaces named values in JSON, on a command line and holding
+  quotes or spaces, service tokens, passwords in URLs, and long random strings with no name beside
+  them. Commit ids, UUIDs and ULIDs are kept, so a key with the shape of one of those is not caught
+  unless a secret-like name stands beside it.
+- **Counts and version numbers stay.** A number beside a name such as `max_tokens`, or a version number
+  beside a name such as `token`, is no longer replaced. Beside a name with `password` or `secret` in
+  it, a value of 8 characters or more still is.
+- **Provider errors are scrubbed first.** The provider's API key is taken out of an error message before
+  the message is cut.
+- **Long text stays fast.** Every pattern reads text in a time that grows with its length.
+
 ## 0.3.0
 
 This release adds a second judge, for an agent's edit to a protected path, and a `dak` command to
